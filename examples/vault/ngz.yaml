@@ -1,0 +1,12 @@
+format: 1
+locale:
+  date_order: DMY
+  week_start: sunday
+ai:
+  enabled: false
+  model: null
+  idle_unload_minutes: 15
+status_rules:
+  blocked_after_days: 7
+  stale_after_days: 14
+shortcuts: {}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+coverage/
+.ngz/
+**/.ngz/
+eval/datasets/private/
+eval/reports/
+*.gguf
+.DS_Store
+Thumbs.db
+.env

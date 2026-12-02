@@ -1,0 +1,40 @@
+# NGZ roadmap
+
+Six milestones, each closed by a gate Mohamed checks. Milestones are sequential. Each one
+starts with a plan-mode session that breaks it into tasks below; M0 is broken down already.
+
+| Milestone | Scope | Gate |
+| --- | --- | --- |
+| **M0 Foundations** | Monorepo, CI on 3 OSs, vault format v1, core, index, CLI | CLI adds entries with syntax; files round-trip; 10k reindex ≤ 15 s; CI green on all 3 |
+| **M1 Desktop app, no AI** | Capture, projects, timeline, status card, shortcuts, palette, quick capture, en/ar UI | Mohamed uses it daily for a week without AI; Enter-to-disk ≤ 50 ms |
+| **M2 Model bake-off** | Eval datasets, runner, runtime adapter, models.yaml, rules-only baseline | An ADR names the default model (or rules-only) with its eval report |
+| **M3 AI in the app** | AI utility process, ghost chips, background fill, Review queue, corrections, status suggestions | Default model passes every eval gate inside the app |
+| **M4 Meetings & briefs** | MoM mode, paste-and-split, briefs, Markdown/HTML/PDF export, present mode | A real week of meeting notes and a weekly brief, end to end |
+| **M5 Public 0.1** | Installers, README/docs, contribution setup, first release | A newcomer installs and logs a first entry in ≤ 5 min from the README |
+
+## M0 — Foundations (current)
+
+- [ ] **M0.1 Scaffold.** pnpm workspaces with the packages in CLAUDE.md (empty where not yet
+      needed), TypeScript strict base config, Biome, Vitest, Changesets. GitHub Actions matrix
+      (ubuntu, windows, macos): lint, typecheck, test. LICENSE (Apache-2.0 full text) + NOTICE,
+      CONTRIBUTING (DCO sign-off), CODE_OF_CONDUCT (Contributor Covenant), SECURITY, .gitignore
+      (incl. `.ngz/`, `eval/datasets/private/`). ADR-0001 updated with pinned versions.
+- [ ] **M0.2 Contracts.** zod schemas for Entry, Project, Person, TypeDef, VaultConfig exactly
+      per `VAULT_FORMAT.md`, with tests using `examples/vault/`.
+- [ ] **M0.3 Vault read/write.** Read and write entries and projects; key-order and
+      unknown-key preservation; CRLF/BOM tolerance; trash; Problems list. Property tests
+      (fast-check): write → read is identity.
+- [ ] **M0.4 Index.** better-sqlite3 schema; FTS5 with Arabic normalisation (alef forms,
+      taa marbuta, alef maqsura, diacritics, tatweel) at index and query time; incremental
+      update by file path; full reindex. Perf test: 10,000 generated entries ≤ 15 s.
+- [ ] **M0.5 Derived state.** Open loops, project status from `status` entries, Inbox.
+- [ ] **M0.6 Parser: tokens, rules, dates.** `#project` (slug or alias), `!x`/`!type`,
+      `@handle`, `^when`, `due:`, `+tag`; English dates via chrono-node; Arabic day words and
+      Eastern Arabic numerals; `date_order` from ngz.yaml. Table-driven tests, en + ar.
+- [ ] **M0.7 CLI.** `ngz init`, `ngz add "<text>"`, `ngz ls [--project] [--open]`,
+      `ngz project add|rename`, `ngz reindex`, `ngz doctor` (prints Problems).
+- [ ] **M0 gate review** with Mohamed: demo with the commands, CI links, perf numbers.
+
+## M1–M5
+
+Broken down at the start of each milestone, in plan mode, from `docs/SPEC.md`.
