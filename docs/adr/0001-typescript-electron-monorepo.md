@@ -31,4 +31,32 @@ OSs, so CI builds on all three from M0.
 
 ## Pinned versions
 
-To be filled in M0.1.
+Pinned exactly (`save-exact=true`) in M0.1 on 2026-12-02, each the current stable release that
+day. Later tasks add the rest of the approved stack as they first use it, and record it here.
+
+| Tool | Version | Where pinned |
+| --- | --- | --- |
+| Node.js | 24.23.0 | `.nvmrc` (CI); `engines: >=24.11` |
+| pnpm | 12.25.1 | `packageManager` |
+| TypeScript | 7.0.2 | root `devDependencies` |
+| Biome | 2.6.9 | root `devDependencies` |
+| Vitest | 5.1.2 | root `devDependencies` |
+| Changesets CLI | 3.1.0 | root `devDependencies` |
+| @types/node | 24.19.4 | root `devDependencies` (approved by Mohamed in M0.1) |
+| actions/checkout | v7.0.1 (`3d3c42e5aac5ba805825da76410c181273ba90b1`) | `.github/workflows/ci.yml` |
+| pnpm/action-setup | v6.1.1 (`9bbca1e9dc2902adb87e8780fe5c98796985a62d`) | `.github/workflows/ci.yml` |
+| actions/setup-node | v7.2.0 (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`) | `.github/workflows/ci.yml` |
+
+Notes on these choices:
+
+- **Node 24, not 26.** Both are LTS. Electron 45.6.0 bundles Node 24.23.0 and `core` runs
+  inside Electron, so CI tests on that version. Node 26 works locally.
+- **TypeScript 7** is the native compiler. It has no JavaScript compiler API. If a later tool
+  needs that API, add TypeScript 6.0.3 next to it for that tool only.
+- **Source-only packages.** Workspace packages export `./src/index.ts` directly. `tsc -b` only
+  type-checks, writing to git-ignored `dist/`. A real build step arrives with electron-vite
+  in M1.
+- **GitHub Actions are pinned by commit SHA**, so a moved tag can't change what runs in CI.
+- **Biome covers code and config only** (TypeScript, JSON). Markdown, YAML and
+  `examples/vault/` are left as written: docs are authored prose, and vault files are
+  format fixtures that must not be reformatted.

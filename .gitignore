@@ -2,10 +2,11 @@ node_modules/
 dist/
 out/
 coverage/
+*.tsbuildinfo
 .ngz/
 **/.ngz/
-eval/datasets/private/
-eval/reports/
+**/eval/datasets/private/
+**/eval/reports/
 *.gguf
 .DS_Store
 Thumbs.db

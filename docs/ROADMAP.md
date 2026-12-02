@@ -14,7 +14,7 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
 
 ## M0 — Foundations (current)
 
-- [ ] **M0.1 Scaffold.** pnpm workspaces with the packages in CLAUDE.md (empty where not yet
+- [x] **M0.1 Scaffold.** pnpm workspaces with the packages in CLAUDE.md (empty where not yet
       needed), TypeScript strict base config, Biome, Vitest, Changesets. GitHub Actions matrix
       (ubuntu, windows, macos): lint, typecheck, test. LICENSE (Apache-2.0 full text) + NOTICE,
       CONTRIBUTING (DCO sign-off), CODE_OF_CONDUCT (Contributor Covenant), SECURITY, .gitignore
