@@ -1,0 +1,14 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/contracts" },
+    { "path": "packages/core" },
+    { "path": "packages/parser" },
+    { "path": "packages/ai" },
+    { "path": "packages/ui" },
+    { "path": "packages/desktop" },
+    { "path": "packages/cli" },
+    { "path": "packages/eval" },
+    { "path": "scripts" }
+  ]
+}

@@ -1,0 +1,6 @@
+# Store and check out text as LF on every OS, so Biome and tests behave the same on Windows.
+# Vault-format CRLF/BOM tolerance is tested with fixtures generated inside tests, not committed.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.gguf binary
