@@ -1,6 +1,6 @@
 # ADR-0004: Contracts check one file at a time and keep what was written
 
-- Status: proposed (M0.2; Mohamed to confirm in review)
+- Status: accepted (Mohamed, in review of M0.2)
 - Date: 2026-12-02
 
 ## Context
