@@ -19,7 +19,7 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
       (ubuntu, windows, macos): lint, typecheck, test. LICENSE (Apache-2.0 full text) + NOTICE,
       CONTRIBUTING (DCO sign-off), CODE_OF_CONDUCT (Contributor Covenant), SECURITY, .gitignore
       (incl. `.ngz/`, `eval/datasets/private/`). ADR-0001 updated with pinned versions.
-- [ ] **M0.2 Contracts.** zod schemas for Entry, Project, Person, TypeDef, VaultConfig exactly
+- [x] **M0.2 Contracts.** zod schemas for Entry, Project, Person, TypeDef, VaultConfig exactly
       per `VAULT_FORMAT.md`, with tests using `examples/vault/`.
 - [ ] **M0.3 Vault read/write.** Read and write entries and projects; key-order and
       unknown-key preservation; CRLF/BOM tolerance; trash; Problems list. Property tests

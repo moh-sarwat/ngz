@@ -42,6 +42,8 @@ day. Later tasks add the rest of the approved stack as they first use it, and re
 | Biome | 2.6.9 | root `devDependencies` |
 | Vitest | 5.1.2 | root `devDependencies` |
 | Changesets CLI | 3.1.0 | root `devDependencies` |
+| zod | 4.6.7 | `@ngz/contracts` `dependencies` (M0.2) |
+| yaml (eemeli) | 2.9.1 | `@ngz/contracts` `devDependencies`, tests only (M0.2) |
 | @types/node | 24.19.4 | root `devDependencies` (approved by Mohamed in M0.1) |
 | actions/checkout | v7.0.1 (`3d3c42e5aac5ba805825da76410c181273ba90b1`) | `.github/workflows/ci.yml` |
 | pnpm/action-setup | v6.1.1 (`9bbca1e9dc2902adb87e8780fe5c98796985a62d`) | `.github/workflows/ci.yml` |
