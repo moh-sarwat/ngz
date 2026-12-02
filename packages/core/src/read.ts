@@ -1,8 +1,6 @@
 // Reads vault files into checked data, or into a Problem saying why the file can't be used
 // (docs/VAULT_FORMAT.md §2, §10). Checks here cover one file; checks across files are
 // made when the vault is scanned (ADR-0004).
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import {
   EntryFrontmatter,
   NgzError,
@@ -16,6 +14,7 @@ import {
 } from "@ngz/contracts";
 import { parseDocument } from "yaml";
 import type { z } from "zod";
+import { describeIssues, readText } from "./file-io.js";
 import { normaliseText, splitFrontmatter } from "./frontmatter.js";
 import { resolveInVault } from "./vault-path.js";
 
@@ -36,34 +35,12 @@ export interface MarkdownFile<T> extends VaultFile<T> {
 
 export type ReadResult<F> = { ok: true; file: F } | { ok: false; problem: Problem };
 
-/** Reads bytes and their hash; null when the file does not exist. */
-async function readText(abs: string, rel: string): Promise<{ text: string; hash: string } | null> {
-  let bytes: Buffer;
-  try {
-    bytes = await readFile(abs);
-  } catch (cause) {
-    if ((cause as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw new NgzError("VAULT_READ_FAILED", `could not read ${rel}`, { cause });
-  }
-  return {
-    text: bytes.toString("utf8"),
-    hash: createHash("sha256").update(bytes).digest("hex"),
-  };
-}
-
 function problem(
   path: string,
   code: ProblemCode,
   message: string,
 ): { ok: false; problem: Problem } {
   return { ok: false, problem: { path, code, message } };
-}
-
-/** `people.0.handle: must be …; v: …` — one line per zod issue. */
-function describeIssues(error: z.ZodError): string {
-  return error.issues
-    .map((issue) => `${issue.path.length > 0 ? issue.path.join(".") : "(file)"}: ${issue.message}`)
-    .join("; ");
 }
 
 /**

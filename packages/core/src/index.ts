@@ -2,3 +2,4 @@
 export * from "./frontmatter.js";
 export * from "./read.js";
 export * from "./vault-path.js";
+export * from "./write.js";

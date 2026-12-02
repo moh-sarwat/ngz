@@ -10,6 +10,16 @@ export const NgzErrorCode = z.enum([
   "VAULT_READ_FAILED",
   /** A path given to core points outside the vault. */
   "VAULT_PATH_OUTSIDE",
+  /** A save was refused: the file changed on disk since NGZ read it (ADR-0005). */
+  "VAULT_FILE_CHANGED",
+  /** A create was refused: a file already exists at that path. */
+  "VAULT_FILE_EXISTS",
+  /** A file could not be written (permissions, disk full, held open by another program). */
+  "VAULT_WRITE_FAILED",
+  /** Data given to core breaks the vault format, so nothing was written. */
+  "VAULT_DATA_INVALID",
+  /** An edit was refused: the file on disk does not parse, and NGZ never rewrites such a file. */
+  "VAULT_FILE_INVALID",
 ]);
 export type NgzErrorCode = z.infer<typeof NgzErrorCode>;
 

@@ -39,3 +39,10 @@ cost data (hard rule 1).
 Reads return a content hash that callers keep until they save. On some systems a rename
 fails while another program holds the target open; that save fails with an error to retry,
 and is never half done.
+
+## Note (M0.3b, approved by Mohamed 2026-12-03)
+
+A new file is put in place with a hard link, which fails if the name is taken. Some file
+systems have no hard links (FAT, exFAT, some network drives); there NGZ copies the temp file
+with an exclusive copy instead. It still never replaces a file, but a crash mid-copy can leave
+that one new file incomplete. Existing files are never at risk: edits always use a rename.
