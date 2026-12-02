@@ -23,7 +23,13 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
       per `VAULT_FORMAT.md`, with tests using `examples/vault/`.
 - [ ] **M0.3 Vault read/write.** Read and write entries and projects; key-order and
       unknown-key preservation; CRLF/BOM tolerance; trash; Problems list. Property tests
-      (fast-check): write → read is identity.
+      (fast-check): write → read is identity. Split into three PRs; saves follow ADR-0005.
+  - [x] **M0.3a Read.** Frontmatter split (BOM/CRLF), readers for every vault file
+        returning data or a Problem, `NgzError` and `Problem` in contracts.
+  - [ ] **M0.3b Write.** Create entries (file name rule), edit via the YAML document
+        (key order, unknown keys), atomic save, refuse stale saves, property tests.
+  - [ ] **M0.3c Trash and Problems.** Move to `.trash/` without overwriting; vault scan
+        with cross-file checks (ADR-0004) and duplicate ids.
 - [ ] **M0.4 Index.** better-sqlite3 schema; FTS5 with Arabic normalisation (alef forms,
       taa marbuta, alef maqsura, diacritics, tatweel) at index and query time; incremental
       update by file path; full reindex. Perf test: 10,000 generated entries ≤ 15 s.
