@@ -1,3 +1,4 @@
 // @ngz/core: Vault read/write, SQLite index, queries, derived state and migrations.
-// Empty until its first task; see docs/ROADMAP.md.
-export {};
+export * from "./frontmatter.js";
+export * from "./read.js";
+export * from "./vault-path.js";
