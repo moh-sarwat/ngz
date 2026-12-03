@@ -67,6 +67,52 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
   - [x] **Gate fix: `due:` on a type without one.** The demo saved `due` on an update,
         which `ngz doctor` then flagged. Now it stays in the text with a hint (ADR-0016).
 
-## M1–M5 (M1 next)
+## M1 — Desktop app, no AI (in progress)
+
+Broken down 2026-12-03; decisions in ADR-0017. Not in M1: ghost chips, Review queue and AI
+status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4); installers
+(M5). `Tab` and `Ctrl+Enter` are registered but act as a plain save until the AI exists.
+
+- [ ] **M1.1 Electron shell.** electron-vite in `desktop`, React 19 + Vite in `ui`; hardened
+      window (context isolation, no Node integration, sandbox, strict CSP, no remote
+      content); better-sqlite3 loads inside Electron on all 3 OSs; `pnpm dev`. CI builds the
+      app and launches it once with Playwright. ADR-0001 gets the pinned versions.
+- [ ] **M1.2 Typed bridge.** API call schemas in `contracts`; main-process handlers validate
+      every input with zod; preload exposes only `call` and `on`; renderer client.
+- [ ] **M1.3 Shared capture and vault service.** `ngz add`'s steps move to `captureEntry` in
+      `parser` (CLI output unchanged); the main process keeps one index, current through a
+      chokidar watcher, and tells the UI when the vault changes. Save timed ≤ 50 ms.
+- [ ] **M1.4 UI foundation.** i18next en + ar; UI direction follows the language; light and
+      dark themes; 13/15/20 px on a 4 px grid; IBM Plex Sans Arabic; a check that fails on
+      physical CSS properties (`margin-left` and friends).
+- [ ] **M1.5 Shortcut registry.** One registry; physical keys (`KeyboardEvent.code`); two-key
+      sequences time out at 800 ms; typing and navigating modes; remaps from `ngz.yaml`;
+      `?` cheat sheet and a generated `docs/SHORTCUTS.md`.
+- [ ] **M1.6 First run.** Pick or create a vault, type a few project names, a guided first
+      entry. The app remembers the vault in its own settings (app-data, not the vault).
+- [ ] **M1.7 Capture screen (`g c`).** Live chips while typing, `Enter` saves, `Shift+Enter`
+      new line, `↑` edits the last entry; today's entries by project; hints as in `ngz add`,
+      including "Create project X?". Projects are never created silently.
+- [ ] **M1.8 Lists and entry actions.** Long lists stay fast; `j`/`k`/`Enter`/`e`; `x`
+      resolves (a `resolution` entry); `t`/`p`/`d` change type, project, date; `Del` moves to
+      the trash with an undo toast; `Ctrl/Cmd+Z` undoes.
+- [ ] **M1.9 Project screen (`g p`).** Picker; status card (status, note, date set; open loops
+      by type; last 5 decisions; next actions with due dates); timeline; `s` sets status (a
+      `status` entry); add and rename projects.
+- [ ] **M1.10 Timeline (`g t`).** All entries by day; filter by project, type, person; switch
+      between "when it happened" and "when logged".
+- [ ] **M1.11 Palette, search, Inbox, Problems.** `Ctrl/Cmd+K` with every command and
+      project; `/` search with Arabic matching; Inbox; Problems (what `ngz doctor` prints).
+- [ ] **M1.12 Quick capture.** `Ctrl+Alt+N` (remappable) opens a small input from any app;
+      `Enter` saves and closes, `Esc` cancels; tray icon. `ngz capture` opens the same window,
+      for a GNOME shortcut on Wayland.
+- [ ] **M1.13 Git backup.** Opt-in setting using the installed `git`; commits run in the
+      background after saves and never slow one down; failures are shown, saving goes on.
+- [ ] **M1.14 `pnpm app` and end-to-end tests.** A local unpacked build to use daily;
+      Playwright: first run → capture → project view, delete + undo, quick capture;
+      Enter-to-disk (≤ 50 ms) and launch-to-typing (≤ 2 s) measured in the real app.
+- [ ] **M1 gate:** Mohamed uses the app daily for a week without AI; fixes land as small PRs.
+
+## M2–M5
 
 Broken down at the start of each milestone, in plan mode, from `docs/SPEC.md`.
