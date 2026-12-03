@@ -42,7 +42,7 @@ day. Later tasks add the rest of the approved stack as they first use it, and re
 | Biome | 2.6.9 | root `devDependencies` |
 | Vitest | 5.1.2 | root `devDependencies` |
 | Changesets CLI | 3.1.0 | root `devDependencies` |
-| zod | 4.6.7 | `@ngz/contracts` `dependencies` (M0.2) |
+| zod | 4.6.7 | `@ngz/contracts` `dependencies` (M0.2); `@ngz/ui` `dependencies` (M1.2) |
 | yaml (eemeli) | 2.9.1 | `@ngz/contracts` `devDependencies`, tests only (M0.2) |
 | fast-check | 4.11.0 | `@ngz/core` `devDependencies` (M0.3b) |
 | better-sqlite3 | 13.2.0 (SQLite 3.54.1, prebuilt N-API binaries for all 3 OSs) | `@ngz/core` `dependencies` (M0.4) |

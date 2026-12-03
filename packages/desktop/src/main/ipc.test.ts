@@ -1,0 +1,108 @@
+import { EVENT_CHANNEL, NgzError } from "@ngz/contracts";
+import { describe, expect, it, vi } from "vitest";
+import { type ApiHandlers, type CallContext, handleCall, sendEvent } from "./ipc.js";
+import { APP_ENTRY_URL, APP_ORIGIN } from "./security.js";
+
+const info = { version: "1.2.3", platform: "linux", sqlite: { version: "3.50.0", fts5: true } };
+
+function setup(run: ApiHandlers["app.info"] = () => info) {
+  const handlers: ApiHandlers = { "app.info": vi.fn(run) };
+  const log = vi.fn<CallContext["log"]>();
+  const context: CallContext = { senderUrl: APP_ENTRY_URL, origin: APP_ORIGIN, log };
+  return { handlers, log, context };
+}
+
+describe("handleCall", () => {
+  it("runs a valid call and returns its value", async () => {
+    const { handlers, context } = setup();
+    expect(await handleCall(handlers, "app.info", {}, context)).toEqual({ ok: true, value: info });
+    expect(handlers["app.info"]).toHaveBeenCalledWith({});
+  });
+
+  it("refuses calls from any page but the app's own", async () => {
+    const { handlers, context } = setup();
+    for (const senderUrl of [undefined, "https://example.com/", "file:///C:/x.html", ""]) {
+      const result = await handleCall(handlers, "app.info", {}, { ...context, senderUrl });
+      expect(result).toMatchObject({ ok: false, error: { code: "API_SENDER_REFUSED" } });
+    }
+    expect(handlers["app.info"]).not.toHaveBeenCalled();
+  });
+
+  it("accepts calls from the dev server when that is the origin", async () => {
+    const { handlers, context } = setup();
+    const dev = {
+      ...context,
+      origin: "http://localhost:5173",
+      senderUrl: "http://localhost:5173/",
+    };
+    expect(await handleCall(handlers, "app.info", {}, dev)).toMatchObject({ ok: true });
+  });
+
+  it("refuses names that are not calls, including inherited properties", async () => {
+    const { handlers, context } = setup();
+    for (const method of ["vault.delete", "toString", "__proto__", 42, undefined]) {
+      const result = await handleCall(handlers, method, {}, context);
+      expect(result).toMatchObject({ ok: false, error: { code: "API_UNKNOWN_CALL" } });
+    }
+  });
+
+  it("refuses input that breaks the call's schema, without running it", async () => {
+    const { handlers, context } = setup();
+    for (const input of [undefined, null, "x", [], { extra: 1 }]) {
+      const result = await handleCall(handlers, "app.info", input, context);
+      expect(result).toMatchObject({ ok: false, error: { code: "API_INPUT_INVALID" } });
+    }
+    expect(handlers["app.info"]).not.toHaveBeenCalled();
+  });
+
+  it("passes an NgzError's code on to the UI", async () => {
+    const { handlers, context, log } = setup(() => {
+      throw new NgzError("VAULT_NOT_FOUND", "no ngz.yaml");
+    });
+    expect(await handleCall(handlers, "app.info", {}, context)).toEqual({
+      ok: false,
+      error: { code: "VAULT_NOT_FOUND", message: "no ngz.yaml" },
+    });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("logs an unexpected error and returns API_FAILED without its details", async () => {
+    const bug = new TypeError("cannot read x of undefined at C:\\secret\\path");
+    const { handlers, context, log } = setup(() => Promise.reject(bug));
+    const result = await handleCall(handlers, "app.info", {}, context);
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "API_FAILED", message: "app.info failed unexpectedly" },
+    });
+    expect(log).toHaveBeenCalledWith("app.info failed", bug);
+  });
+});
+
+describe("sendEvent", () => {
+  function target(destroyed = false) {
+    return { isDestroyed: () => destroyed, send: vi.fn() };
+  }
+
+  it("sends a checked payload on the event channel", () => {
+    const t = target();
+    sendEvent(t, "vault.changed", { paths: ["entries/2026/12/a.md"] });
+    expect(t.send).toHaveBeenCalledWith(EVENT_CHANNEL, "vault.changed", {
+      paths: ["entries/2026/12/a.md"],
+    });
+  });
+
+  it("throws an NgzError on a payload that breaks the schema, sending nothing", () => {
+    const t = target();
+    const bad = { paths: [""] };
+    expect(() => sendEvent(t, "vault.changed", bad)).toThrow(
+      expect.objectContaining({ name: "NgzError", code: "API_OUTPUT_INVALID" }),
+    );
+    expect(t.send).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing to a closed window", () => {
+    const t = target(true);
+    sendEvent(t, "vault.changed", { paths: [] });
+    expect(t.send).not.toHaveBeenCalled();
+  });
+});

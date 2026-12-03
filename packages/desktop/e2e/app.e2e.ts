@@ -89,6 +89,94 @@ test("the CSP blocks inline scripts and remote requests", async () => {
   expect(fetchResult).toBe("blocked");
 });
 
+// The page's view of the preload bridge, typed by hand: this file has no DOM types.
+type BridgeWindow = {
+  ngz?: {
+    call(method: unknown, input: unknown): Promise<unknown>;
+    on(event: string, listener: (payload: unknown) => void): () => void;
+  };
+  ngzEvents?: unknown[];
+};
+
+test("the bridge offers exactly call and on", async () => {
+  const win = await app.firstWindow();
+  const keys = await win.evaluate(() =>
+    Object.keys((globalThis as unknown as BridgeWindow).ngz ?? {}),
+  );
+  expect(keys.sort()).toEqual(["call", "on"]);
+});
+
+test("the UI shows the version it got through the bridge", async () => {
+  const win = await app.firstWindow();
+  const version = await app.evaluate(({ app: electronApp }) => electronApp.getVersion());
+  await expect(win.locator(".version")).toHaveText(version);
+  await expect(win.locator(".error")).toHaveCount(0);
+});
+
+test("calls are answered, and bad calls refused with a code", async () => {
+  const win = await app.firstWindow();
+  const results = await win.evaluate(async () => {
+    const ngz = (globalThis as unknown as BridgeWindow).ngz;
+    if (ngz === undefined) throw new Error("no bridge");
+    return [
+      await ngz.call("app.info", {}),
+      await ngz.call("app.info", { extra: true }),
+      await ngz.call("vault.deleteEverything", {}),
+      await ngz.call(42, {}),
+    ];
+  });
+  expect(results[0]).toMatchObject({ ok: true, value: { sqlite: { fts5: true } } });
+  expect(results[1]).toMatchObject({ ok: false, error: { code: "API_INPUT_INVALID" } });
+  expect(results[2]).toMatchObject({ ok: false, error: { code: "API_UNKNOWN_CALL" } });
+  expect(results[3]).toMatchObject({ ok: false, error: { code: "API_UNKNOWN_CALL" } });
+});
+
+test("events reach only the listeners for that event", async () => {
+  const win = await app.firstWindow();
+  await win.evaluate(() => {
+    const g = globalThis as unknown as BridgeWindow;
+    g.ngzEvents = [];
+    g.ngz?.on("vault.changed", (payload) => g.ngzEvents?.push(payload));
+  });
+  await app.evaluate(({ BrowserWindow }) => {
+    const contents = BrowserWindow.getAllWindows()[0]?.webContents;
+    contents?.send("ngz:event", "other.event", { paths: ["x.md"] });
+    contents?.send("ngz:event", "vault.changed", { paths: ["projects/alpha.md"] });
+  });
+  await expect
+    .poll(() => win.evaluate(() => (globalThis as unknown as BridgeWindow).ngzEvents))
+    .toEqual([{ paths: ["projects/alpha.md"] }]);
+});
+
+test("the page loads without errors or CSP violations", async () => {
+  // A CSP violation the page catches (such as zod probing `new Function`) is reported as a
+  // `securitypolicyviolation` event, not always in the console. The init script runs before the
+  // page's own code, so it sees everything from the start.
+  type ViolationWindow = {
+    ngzCspViolations?: string[];
+    addEventListener(type: string, listener: (event: { violatedDirective: string }) => void): void;
+  };
+  const win = await app.firstWindow();
+  await win.addInitScript(() => {
+    const g = globalThis as unknown as ViolationWindow;
+    g.ngzCspViolations = [];
+    g.addEventListener("securitypolicyviolation", (e) =>
+      g.ngzCspViolations?.push(e.violatedDirective),
+    );
+  });
+  const errors: string[] = [];
+  win.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await win.reload();
+  await expect(win.locator(".version")).toBeVisible();
+  const violations = await win.evaluate(
+    () => (globalThis as unknown as ViolationWindow).ngzCspViolations,
+  );
+  expect(violations).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test("popups and navigation away from the app are refused", async () => {
   const win = await app.firstWindow();
   // This file is compiled without the DOM types, so the page's `window` is typed by hand.

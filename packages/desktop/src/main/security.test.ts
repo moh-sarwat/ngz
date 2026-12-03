@@ -111,7 +111,7 @@ describe("isAllowedRequest", () => {
 
 describe("mainWindowOptions", () => {
   it("isolates the renderer from Node", () => {
-    const prefs = mainWindowOptions().webPreferences;
+    const prefs = mainWindowOptions("/app/out/preload/index.cjs").webPreferences;
     expect(prefs).toMatchObject({
       contextIsolation: true,
       nodeIntegration: false,
@@ -123,7 +123,8 @@ describe("mainWindowOptions", () => {
       webviewTag: false,
       spellcheck: false,
     });
-    expect(prefs?.preload).toBeUndefined();
+    // The preload is the page's one way to the main process (it exposes only call and on).
+    expect(prefs?.preload).toBe("/app/out/preload/index.cjs");
   });
 });
 

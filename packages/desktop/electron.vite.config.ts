@@ -1,5 +1,5 @@
-// Builds the main process (src/main) and the UI (packages/ui) into out/. There is no preload
-// yet: the typed bridge arrives in M1.2.
+// Builds the main process (src/main), the preload bridge (src/preload) and the UI (packages/ui)
+// into out/.
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "electron-vite";
@@ -40,6 +40,17 @@ export default defineConfig({
       // native binary and stays outside, required from node_modules at run time.
       externalizeDeps: { exclude: ["@ngz/contracts"] },
       rollupOptions: { input: { index: resolve(import.meta.dirname, "src/main/index.ts") } },
+    },
+  },
+  preload: {
+    build: {
+      outDir: "out/preload",
+      externalizeDeps: { exclude: ["@ngz/contracts"] },
+      rollupOptions: {
+        input: { index: resolve(import.meta.dirname, "src/preload/index.ts") },
+        // A sandboxed preload cannot load ES modules, so it is built as CommonJS (index.cjs).
+        output: { format: "cjs", entryFileNames: "[name].cjs" },
+      },
     },
   },
   renderer: {

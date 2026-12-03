@@ -12,3 +12,5 @@ coverage/
 Thumbs.db
 .env
 packages/cli/build/
+test-results/
+playwright-report/
