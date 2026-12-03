@@ -13,6 +13,7 @@ pnpm install
 pnpm lint        # Biome: formatting and lint
 pnpm typecheck   # TypeScript, all packages
 pnpm test        # Vitest, all packages
+pnpm perf        # timing checks (`*.perf.ts`), e.g. 10,000-entry reindex ≤ 15 s
 pnpm format      # fix formatting automatically
 ```
 

@@ -48,6 +48,7 @@ only on `contracts`. **`core` and `parser` never import Electron or React.**
 pnpm install
 pnpm dev          # desktop app with hot reload (from M1)
 pnpm test         # vitest, all packages
+pnpm perf         # timing checks (`*.perf.ts`), run alone; in CI after test
 pnpm lint         # biome check
 pnpm typecheck    # tsc -b
 pnpm eval --model <id> --set core   # from M2
