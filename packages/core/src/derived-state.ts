@@ -65,6 +65,24 @@ export function queryOpenLoops(db: Database.Database, query: OpenLoopsQuery = {}
     .map(toSummary);
 }
 
+export interface EntriesQuery {
+  /** Only this project's entries. Omit for every entry, the Inbox included. */
+  project?: string;
+}
+
+/** Every entry, or one project's, newest first; ties by path, as the Inbox. */
+export function queryEntries(db: Database.Database, query: EntriesQuery = {}): EntrySummary[] {
+  const byProject = query.project === undefined ? "" : "WHERE e.project = @project";
+  return db
+    .prepare<{ project?: string }, SummaryRow>(
+      `SELECT ${SUMMARY_COLUMNS} FROM entries e
+       ${byProject}
+       ORDER BY e.occurred_ms DESC, e.path`,
+    )
+    .all(query.project === undefined ? {} : { project: query.project })
+    .map(toSummary);
+}
+
 /** Entries with no `project`, newest first. */
 export function queryInbox(db: Database.Database): EntrySummary[] {
   return db

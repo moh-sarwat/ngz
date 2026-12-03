@@ -276,3 +276,104 @@ describe("ngz reindex", () => {
     expect((await ngz(["reindex", "now"], { cwd: vault })).code).toBe(EXIT.usage);
   });
 });
+
+describe("ngz ls", () => {
+  it("lists every entry newest first, the Inbox included", async () => {
+    const vault = await exampleVault();
+    const ran = await ngz(["ls"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.ok);
+    const lines = ran.out.split("\n");
+    const times = lines.map((l) => l.slice(0, 16));
+    expect(times).toEqual([...times].sort().reverse());
+    expect(ran.out).toContain("(inbox)");
+    expect(ran.out).toMatch(/2026-12-02 14:20 {2}blocker +atlas +Payment provider/);
+  });
+
+  it("narrows to one project by slug, alias or #name", async () => {
+    const vault = await exampleVault();
+    for (const name of ["harbor", "#harbor"]) {
+      const ran = await ngz(["ls", "--project", name], { cwd: vault });
+      expect(ran.code).toBe(EXIT.ok);
+      expect(ran.out.split("\n").every((l) => l.includes(" harbor "))).toBe(true);
+    }
+    const unknown = await ngz(["ls", "--project", "nowhere"], { cwd: vault });
+    expect(unknown.code).toBe(EXIT.usage);
+    expect(unknown.err).toContain("projects: atlas, harbor");
+  });
+
+  it("lists open loops oldest first with --open", async () => {
+    const vault = await exampleVault();
+    await addOne(vault, "#atlas !a send the contract @omar due:2026-12-10");
+    const ran = await ngz(["ls", "--open", "--project", "atlas"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.ok);
+    const last = ran.out.split("\n").at(-1) ?? "";
+    expect(last).toMatch(/action +atlas +send the contract @omar · due 2026-12-10/);
+    expect(ran.out).not.toMatch(/ decision /);
+  });
+
+  it("shows a file edited by hand without a reindex", async () => {
+    const vault = await exampleVault();
+    await ngz(["ls"], { cwd: vault });
+    const { file } = await addOne(vault, "!n first wording");
+    const abs = join(vault, file.path);
+    await writeFile(abs, (await readFile(abs, "utf8")).replace("first wording", "edited by hand"));
+    const ran = await ngz(["ls"], { cwd: vault });
+    expect(ran.out).toContain("edited by hand");
+    expect(ran.out).not.toContain("first wording");
+  });
+
+  it("shows Arabic text as typed, and says when there is nothing", async () => {
+    const vault = await exampleVault();
+    await addOne(vault, "!n اجتماع مع المورد غداً");
+    expect((await ngz(["ls"], { cwd: vault })).out).toContain("اجتماع مع المورد");
+    await rm(join(vault, "entries"), { recursive: true });
+    expect((await ngz(["ls"], { cwd: vault })).out).toBe("No entries.");
+  });
+
+  it("refuses arguments, and --open on another command", async () => {
+    const vault = await exampleVault();
+    expect((await ngz(["ls", "atlas"], { cwd: vault })).code).toBe(EXIT.usage);
+    expect((await ngz(["reindex", "--open"], { cwd: vault })).code).toBe(EXIT.usage);
+  });
+});
+
+describe("ngz doctor", () => {
+  it("says so and exits 0 when the vault has no Problems", async () => {
+    const vault = await exampleVault();
+    const ran = await ngz(["doctor"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.ok);
+    expect(ran.out).toMatch(/^No problems\. Checked \d+ entries and 2 projects\.$/);
+  });
+
+  it("lists each Problem under its file and exits 1, then the index has them too", async () => {
+    const vault = await exampleVault();
+    await mkdir(join(vault, "entries", "2026", "10"), { recursive: true });
+    await writeFile(join(vault, "entries", "2026", "10", "broken.md"), "no frontmatter\n");
+    const { file } = await addOne(vault, "#atlas !n call @sara");
+    const abs = join(vault, file.path);
+    await writeFile(
+      abs,
+      (await readFile(abs, "utf8")).replace("project: atlas", "project: nowhere"),
+    );
+
+    const ran = await ngz(["doctor"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.failed);
+    expect(ran.out).toContain("entries/2026/10/broken.md\n  ");
+    expect(ran.out).toContain(`${file.path}\n  PROJECT_MISSING: `);
+    expect(ran.out).toMatch(/2 problems in 2 files\. Checked \d+ entries and 2 projects\.$/);
+
+    const index = VaultIndex.open(vault);
+    try {
+      expect(index.problems().map((p) => p.path)).toEqual(
+        expect.arrayContaining(["entries/2026/10/broken.md", file.path]),
+      );
+    } finally {
+      index.close();
+    }
+  });
+
+  it("takes no arguments", async () => {
+    const vault = await exampleVault();
+    expect((await ngz(["doctor", "now"], { cwd: vault })).code).toBe(EXIT.usage);
+  });
+});

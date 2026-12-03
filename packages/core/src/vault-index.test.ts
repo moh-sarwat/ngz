@@ -1,6 +1,6 @@
 // Indexes a temp copy of examples/vault. Every index is closed before its folder is removed,
 // since Windows will not delete an open file.
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -334,5 +334,98 @@ describe("Problems", () => {
     const index = openIndex();
     await index.reindex();
     expect(index.problems()).toEqual((await scanVault(vault)).problems);
+  });
+});
+
+describe("refresh", () => {
+  const note = "entries/2026/12/2026-12-03T0900_note_01JEB00000.md";
+
+  /** Everything a reader of the index can see. */
+  function view(index: VaultIndex) {
+    return {
+      entries: index.entries(),
+      problems: index.problems(),
+      loops: index.openLoops(),
+      states: index.projectStates(),
+      search: paths(index, "crossing"),
+    };
+  }
+
+  /** What a full reindex of the vault as it is now gives. */
+  async function rebuilt() {
+    await rm(join(vault, ".ngz"), { recursive: true, force: true });
+    const index = openIndex();
+    await index.reindex();
+    const seen = view(index);
+    index.close();
+    open.splice(open.indexOf(index), 1);
+    return seen;
+  }
+
+  it("fills an index that was never filled", async () => {
+    const index = openIndex();
+    expect(await index.refresh()).toMatchObject({ rebuilt: true });
+    expect(index.entries().length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("re-reads nothing when nothing changed", async () => {
+    const index = openIndex();
+    await index.reindex();
+    expect(await index.refresh()).toEqual({ changed: 0, rebuilt: false });
+  });
+
+  it("finds files added, edited and removed outside NGZ, as a reindex would", async () => {
+    const index = openIndex();
+    await index.reindex();
+
+    await write(
+      note,
+      noteText("01JEB0000000000000000000AA", "Zebra crossing.", ["project: atlas"]),
+    );
+    await rm(join(vault, blockerPath));
+    await write("people.yaml", "- {handle: omar, name: Omar Khalil}\n");
+    expect(await index.refresh()).toEqual({ changed: 3, rebuilt: false });
+    const after = view(index);
+    expect(after.search).toEqual([note]);
+    expect(after.entries.map((e) => e.path)).not.toContain(blockerPath);
+    closeAll();
+    expect(after).toEqual(await rebuilt());
+  });
+
+  it("sees an edit that keeps the size when the modified time moves", async () => {
+    await write(note, noteText("01JEB0000000000000000000AA", "Zebra crossing."));
+    const index = openIndex();
+    await index.reindex();
+    await write(note, noteText("01JEB0000000000000000000AA", "Lemur crossing."));
+    const later = new Date(Date.now() + 5_000);
+    await utimes(join(vault, note), later, later);
+    expect(await index.refresh()).toEqual({ changed: 1, rebuilt: false });
+    expect(index.search("lemur").map((h) => h.path)).toEqual([note]);
+  });
+
+  it("rebuilds when many files changed", async () => {
+    const index = openIndex();
+    await index.reindex();
+    for (let n = 0; n < 201; n++) {
+      const id = `01JEB${String(n).padStart(21, "0")}`;
+      await write(`entries/2026/10/n${n}.md`, noteText(id, `Bulk ${n}.`));
+    }
+    expect(await index.refresh()).toEqual({ changed: 201, rebuilt: true });
+    expect(index.entries().length).toBeGreaterThanOrEqual(205);
+  });
+});
+
+describe("entries", () => {
+  it("lists every entry newest first, or one project's", async () => {
+    const index = openIndex();
+    await index.reindex();
+    const all = index.entries();
+    const times = all.map((e) => Date.parse(e.occurred));
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(all.some((e) => e.project === undefined)).toBe(true);
+    const harbor = index.entries({ project: "harbor" });
+    expect(harbor.length).toBeGreaterThan(0);
+    expect(harbor.every((e) => e.project === "harbor")).toBe(true);
+    expect(index.entries({ project: "nowhere" })).toEqual([]);
   });
 });

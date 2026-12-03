@@ -94,6 +94,13 @@ it(`reindexes ${COUNT} entries in at most ${LIMIT_MS / 1000} s`, async () => {
       `update of 1 entry in a ${COUNT}-entry index: ${Math.round(performance.now() - startOne)} ms`,
     );
 
+    // What `ngz ls` does first: look at every file for changes. Nothing changed here.
+    const startRefresh = performance.now();
+    expect(await index.refresh()).toEqual({ changed: 0, rebuilt: false });
+    console.log(
+      `refresh of a ${COUNT}-entry index, nothing changed: ${Math.round(performance.now() - startRefresh)} ms`,
+    );
+
     // Derived state: no limit set yet; logged so the M0 gate review can see the numbers.
     const time = (label: string, fn: () => unknown[]) => {
       const startQuery = performance.now();
@@ -105,6 +112,7 @@ it(`reindexes ${COUNT} entries in at most ${LIMIT_MS / 1000} s`, async () => {
     time("open loops, one project", () => index.openLoops({ project: "atlas" }));
     time("project states", () => index.projectStates());
     time("inbox", () => index.inbox());
+    time("every entry, newest first", () => index.entries());
   } finally {
     index.close();
   }

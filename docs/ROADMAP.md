@@ -57,7 +57,8 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
   - [x] **M0.7a Command, init, add, reindex.** Vite-bundled `ngz` (`pnpm ngz`), vault found
         by `--vault`, `$NGZ_VAULT` or walking up; `add` saves first, then new people and
         the index; a line with no type is a `note`.
-  - [ ] **M0.7b ls and doctor.** `ngz ls [--project] [--open]`, `ngz doctor` (prints Problems).
+  - [x] **M0.7b ls and doctor.** `ngz ls [--project] [--open]`, `ngz doctor` (prints Problems).
+        `ls` re-reads files changed outside NGZ first; `doctor` exits 1 on Problems (ADR-0014).
   - [ ] **M0.7c Projects.** `ngz project add`, `ngz project rename` (rewrites entries after a
         backup list in `.ngz/`).
 - [ ] **M0 gate review** with Mohamed: demo with the commands, CI links, perf numbers.
