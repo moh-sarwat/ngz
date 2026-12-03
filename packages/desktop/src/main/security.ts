@@ -99,8 +99,11 @@ export function isAllowedRequest(url: string, origin: string): boolean {
   return o.protocol === "http:" && parsed.protocol === "ws:" && parsed.host === o.host;
 }
 
-/** The main window. Every renderer setting that could reach Node or the network is off. */
-export function mainWindowOptions(): BrowserWindowConstructorOptions {
+/**
+ * The main window. Every renderer setting that could reach Node or the network is off; the
+ * preload script at `preload` is the page's only way to the main process.
+ */
+export function mainWindowOptions(preload: string): BrowserWindowConstructorOptions {
   return {
     width: 1100,
     height: 760,
@@ -109,6 +112,7 @@ export function mainWindowOptions(): BrowserWindowConstructorOptions {
     show: false,
     title: "NGZ",
     webPreferences: {
+      preload,
       contextIsolation: true,
       nodeIntegration: false,
       nodeIntegrationInWorker: false,

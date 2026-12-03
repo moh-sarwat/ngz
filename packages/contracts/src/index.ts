@@ -1,5 +1,7 @@
 // @ngz/contracts: zod schemas for every vault file and every API call.
-// Vault file schemas follow docs/VAULT_FORMAT.md; API call schemas arrive with M1.
+// Vault file schemas follow docs/VAULT_FORMAT.md; API call schemas are in api.ts.
+export * from "./api.js";
+export * from "./bridge.js";
 export * from "./derived.js";
 export * from "./entry.js";
 export * from "./errors.js";

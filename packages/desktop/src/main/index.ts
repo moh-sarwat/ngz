@@ -1,8 +1,10 @@
 // The Electron main process: one hardened window showing the UI from packages/ui.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { app, BrowserWindow, dialog, protocol, session } from "electron";
+import { CALL_CHANNEL } from "@ngz/contracts";
+import { app, BrowserWindow, dialog, ipcMain, protocol, session } from "electron";
 import { contentType, resolveAppFile } from "./app-protocol.js";
+import { type ApiHandlers, handleCall } from "./ipc.js";
 import {
   APP_ENTRY_URL,
   APP_SCHEME,
@@ -27,8 +29,9 @@ if (userDataDir !== undefined && userDataDir !== "") app.setPath("userData", use
 const devUrl = devServerUrl(process.env.ELECTRON_RENDERER_URL, app.isPackaged);
 const origin = uiOrigin(devUrl);
 const csp = contentSecurityPolicy({ devServerUrl: devUrl });
-// electron-vite builds main to out/main and the UI to out/renderer.
+// electron-vite builds main to out/main, the preload to out/preload and the UI to out/renderer.
 const rendererDir = join(import.meta.dirname, "../renderer");
+const preloadPath = join(import.meta.dirname, "../preload/index.cjs");
 
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -82,8 +85,26 @@ app.on("web-contents-created", (_event, contents) => {
   contents.on("will-attach-webview", (event) => event.preventDefault());
 });
 
+/** Answers the UI's calls. Each call is checked by handleCall before its handler runs. */
+function serveApi(startup: StartupReport): void {
+  const handlers: ApiHandlers = {
+    "app.info": () => ({
+      version: app.getVersion(),
+      platform: process.platform,
+      sqlite: { version: startup.sqliteVersion, fts5: startup.fts5 },
+    }),
+  };
+  ipcMain.handle(CALL_CHANNEL, (event, method: unknown, input: unknown) =>
+    handleCall(handlers, method, input, {
+      senderUrl: event.senderFrame?.url,
+      origin,
+      log: (message, error) => console.error(`[ngz] ${message}`, error),
+    }),
+  );
+}
+
 function createMainWindow(): BrowserWindow {
-  const win = new BrowserWindow(mainWindowOptions());
+  const win = new BrowserWindow(mainWindowOptions(preloadPath));
   win.once("ready-to-show", () => win.show());
   void win.loadURL(devUrl === undefined ? APP_ENTRY_URL : `${devUrl}/`);
   return win;
@@ -106,8 +127,10 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(() => {
-      globalThis.ngzStartupReport = checkSqlite();
+      const startup = checkSqlite();
+      globalThis.ngzStartupReport = startup;
       serveUi();
+      serveApi(startup);
       lockDownSession();
       createMainWindow();
       app.on("activate", () => {

@@ -77,7 +77,7 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
       window (context isolation, no Node integration, sandbox, strict CSP, no remote
       content); better-sqlite3 loads inside Electron on all 3 OSs; `pnpm dev`. CI builds the
       app and launches it once with Playwright. ADR-0001 gets the pinned versions.
-- [ ] **M1.2 Typed bridge.** API call schemas in `contracts`; main-process handlers validate
+- [x] **M1.2 Typed bridge.** (ADR-0018) API call schemas in `contracts`; main-process handlers validate
       every input with zod; preload exposes only `call` and `on`; renderer client.
 - [ ] **M1.3 Shared capture and vault service.** `ngz add`'s steps move to `captureEntry` in
       `parser` (CLI output unchanged); the main process keeps one index, current through a

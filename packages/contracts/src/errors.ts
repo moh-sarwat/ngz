@@ -26,19 +26,20 @@ export const NgzErrorCode = z.enum([
   "VAULT_NOT_TRASHABLE",
   /** The search index in .ngz/ could not be opened or written (permissions, disk full). */
   "INDEX_FAILED",
+  /** The UI asked the main process for a call that does not exist. */
+  "API_UNKNOWN_CALL",
+  /** A call's input did not match its schema, so the main process did not run it. */
+  "API_INPUT_INVALID",
+  /** A reply or event from the main process did not match its schema. */
+  "API_OUTPUT_INVALID",
+  /** A call came from a page that is not the app's own UI. */
+  "API_SENDER_REFUSED",
+  /** A call failed with an error that is not an NgzError; details are in the app's log. */
+  "API_FAILED",
 ]);
 export type NgzErrorCode = z.infer<typeof NgzErrorCode>;
 
-/** The error core throws. `code` is stable; `message` is for logs, not for the UI. */
-export class NgzError extends Error {
-  override readonly name = "NgzError";
-  readonly code: NgzErrorCode;
-
-  constructor(code: NgzErrorCode, message: string, options?: { cause?: unknown }) {
-    super(message, options);
-    this.code = code;
-  }
-}
+export { NgzError } from "./ngz-error.js";
 
 /** Why a vault file is listed in Problems (docs/VAULT_FORMAT.md §2, §10). */
 export const ProblemCode = z.enum([
