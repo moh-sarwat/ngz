@@ -147,7 +147,8 @@ shortcuts: {}            # user remaps: {action-id: "Ctrl+Alt+N"}
 ## 9. .ngz/ (local, disposable)
 
 `index.sqlite` (entries, projects, FTS5 with Arabic normalisation), `corrections.jsonl`,
-`review.json`, `state.json` (e.g. last brief export time). All git-ignored.
+`review.json`, `state.json` (e.g. last brief export time), `renames/` (the backup lists
+of `ngz project rename`). All git-ignored.
 
 ## 10. Conflicts and problems
 
