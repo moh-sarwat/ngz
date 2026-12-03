@@ -1,12 +1,8 @@
 // Reads a whole vault and lists its Problems (docs/VAULT_FORMAT.md §10). A file that does not
 // parse is left out. A file that parses but points at something missing (an unknown type,
 // project or person) is kept and flagged, so it stays visible and can be fixed (ADR-0007).
-import type { Dirent } from "node:fs";
-import { readdir } from "node:fs/promises";
-import { join, relative, resolve, sep } from "node:path";
 import {
   type EntryFrontmatter,
-  NgzError,
   type PeopleFile,
   type Problem,
   type ProblemCode,
@@ -26,6 +22,7 @@ import {
   readVaultConfig,
   type VaultFile,
 } from "./read.js";
+import { compare, listMarkdown, mapLimit } from "./vault-files.js";
 
 export interface VaultScan {
   /** null when the file is unusable; its Problem says why. */
@@ -40,9 +37,6 @@ export interface VaultScan {
   problems: Problem[];
 }
 
-/** Files read at once; enough to keep the disk busy without exhausting file handles. */
-const CONCURRENCY = 32;
-
 /** Reads every vault file and runs the checks across files (ADR-0004). */
 export async function scanVault(vault: string): Promise<VaultScan> {
   const problems: Problem[] = [];
@@ -56,8 +50,8 @@ export async function scanVault(vault: string): Promise<VaultScan> {
   const types = keep(await readTypes(vault));
   const people = keep(await readPeople(vault));
   const [projectPaths, entryPaths] = await Promise.all([
-    listMarkdown(vault, "projects", false),
-    listMarkdown(vault, "entries", true),
+    listMarkdown(vault, "projects"),
+    listMarkdown(vault, "entries"),
   ]);
   const projects = (await mapLimit(projectPaths, (p) => readProject(vault, p)))
     .map(keep)
@@ -71,15 +65,28 @@ export async function scanVault(vault: string): Promise<VaultScan> {
   return { config, types, people, projects, entries, problems };
 }
 
+/** The parts of an entry the checks across files look at. */
+export interface CheckedEntry {
+  path: string;
+  data: Pick<EntryFrontmatter, "id" | "type" | "project" | "people" | "owner" | "due">;
+}
+
+/** The parts of a project the checks across files look at. */
+export interface CheckedProject {
+  path: string;
+  data: Pick<ProjectFrontmatter, "slug" | "owner">;
+}
+
 /**
- * The checks that need more than one file. Pass null for types or people when that file is
+ * The checks that need more than one file. Give `entries` in path order, as the scan does,
+ * so duplicate-id messages list the other files in a stable order. Pass null for types or people when that file is
  * unusable: the checks that depend on it are skipped rather than flagging every entry.
  */
 export function checkAcrossFiles(
   types: TypesFile | null,
   people: PeopleFile | null,
-  projects: readonly MarkdownFile<ProjectFrontmatter>[],
-  entries: readonly MarkdownFile<EntryFrontmatter>[],
+  projects: readonly CheckedProject[],
+  entries: readonly CheckedEntry[],
 ): Problem[] {
   const problems: Problem[] = [];
   const flag = (path: string, code: ProblemCode, message: string) =>
@@ -143,53 +150,4 @@ export function checkAcrossFiles(
     }
   }
   return problems;
-}
-
-/**
- * Paths of `.md` files under `dir` (from the vault root, `/` separators), sorted. Folders
- * and files whose names start with a dot are skipped, like sync tools' hidden files.
- */
-async function listMarkdown(vault: string, dir: string, recursive: boolean): Promise<string[]> {
-  const root = resolve(vault);
-  const out: string[] = [];
-  const walk = async (abs: string): Promise<void> => {
-    let found: Dirent[];
-    try {
-      found = await readdir(abs, { withFileTypes: true });
-    } catch (cause) {
-      const code = (cause as NodeJS.ErrnoException).code;
-      if (code === "ENOENT" || code === "ENOTDIR") return;
-      const rel = relative(root, abs).split(sep).join("/");
-      throw new NgzError("VAULT_READ_FAILED", `could not list ${rel}`, { cause });
-    }
-    for (const item of found) {
-      if (item.name.startsWith(".")) continue;
-      const child = join(abs, item.name);
-      if (item.isDirectory() && recursive) await walk(child);
-      else if (item.isFile() && item.name.endsWith(".md")) {
-        out.push(relative(root, child).split(sep).join("/"));
-      }
-    }
-  };
-  await walk(join(root, dir));
-  return out.sort(compare);
-}
-
-/** Runs `fn` over `items`, at most CONCURRENCY at a time, keeping the order of `items`. */
-async function mapLimit<T, R>(items: readonly T[], fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      results[i] = await fn(items[i] as T);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
-  return results;
-}
-
-/** Code-unit order: the same on every OS and locale, unlike localeCompare. */
-function compare(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }

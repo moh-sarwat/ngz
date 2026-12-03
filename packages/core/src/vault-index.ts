@@ -2,24 +2,40 @@
 // from the vault and disposable: when its schema is out of date or the file is damaged, it
 // is thrown away and rebuilt. Rows are keyed by file path, not by id, because two files can
 // share an id until the user fixes it (ADR-0007).
+//
+// A full reindex and an update of a few paths run the same code: the files named are read
+// and their rows replaced, then the small YAML files are read again and the checks across
+// files rerun over what the index holds. So an update leaves the index exactly as a full
+// reindex would.
 import { mkdirSync, rmSync } from "node:fs";
 import {
   type EntryFrontmatter,
-  isUnusableFile,
   NgzError,
+  type PeopleFile,
   type Problem,
   ProblemCode,
   type ProjectFrontmatter,
+  type TypesFile,
 } from "@ngz/contracts";
 import Database from "better-sqlite3";
+import { z } from "zod";
 import { readText } from "./file-io.js";
-import type { MarkdownFile } from "./read.js";
-import { scanVault } from "./scan.js";
+import {
+  type MarkdownFile,
+  type ReadResult,
+  readEntry,
+  readPeople,
+  readProject,
+  readTypes,
+  readVaultConfig,
+} from "./read.js";
+import { type CheckedEntry, type CheckedProject, checkAcrossFiles } from "./scan.js";
 import { ftsQuery, indexText } from "./search-text.js";
+import { compare, listMarkdown, mapLimit, markdownKind } from "./vault-files.js";
 import { resolveInVault } from "./vault-path.js";
 
 /** Bump when the schema changes: an index with another version is rebuilt from the vault. */
-export const INDEX_SCHEMA_VERSION = 1;
+export const INDEX_SCHEMA_VERSION = 2;
 
 const SCHEMA = `
 CREATE TABLE entries (
@@ -56,10 +72,13 @@ CREATE TABLE projects (
   body TEXT NOT NULL,
   hash TEXT
 ) STRICT;
+-- across = 1 for Problems found by the checks across files, which are redone on every
+-- change; 0 for a file that could not be read, which changes only when that file does.
 CREATE TABLE problems (
   path TEXT NOT NULL,
   code TEXT NOT NULL,
-  message TEXT NOT NULL
+  message TEXT NOT NULL,
+  across INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX problems_path ON problems (path);
 CREATE VIRTUAL TABLE search USING fts5 (
@@ -90,14 +109,22 @@ export interface ReindexCounts {
 /** SQLite result codes meaning the file is not a usable database. */
 const DAMAGED = new Set(["SQLITE_NOTADB", "SQLITE_CORRUPT"]);
 
-/** An entry or project file that does not parse, but whose text can still be searched. */
-function isUnparsedMarkdown(problem: Problem): boolean {
-  return (
-    isUnusableFile(problem) &&
-    problem.code !== "FILE_MISSING" &&
-    /^(entries\/.+|projects\/[^/]+)\.md$/.test(problem.path)
-  );
+/** The YAML files every change rereads: they are small, and the checks depend on them. */
+const VAULT_YAML = ["ngz.yaml", "types.yaml", "people.yaml"];
+
+/** One entry or project file as read from disk. */
+type ReadFile =
+  | { kind: "entry"; file: MarkdownFile<EntryFrontmatter> }
+  | { kind: "project"; file: MarkdownFile<ProjectFrontmatter> }
+  | { kind: "problem"; problem: Problem; text: string | null };
+
+interface VaultYaml {
+  types: TypesFile | null;
+  people: PeopleFile | null;
+  problems: Problem[];
 }
+
+const StringList = z.array(z.string());
 
 export class VaultIndex {
   /**
@@ -107,6 +134,8 @@ export class VaultIndex {
   readonly fresh: boolean;
 
   private readonly insert: Record<"entry" | "project" | "problem" | "search", Database.Statement>;
+  /** Reindexes and updates run one at a time, so a slow read can't overwrite a newer one. */
+  private queue: Promise<unknown> = Promise.resolve();
 
   private constructor(
     private readonly vault: string,
@@ -121,7 +150,7 @@ export class VaultIndex {
           @owner, @due, @resolves, @meeting, @status, @tags, @source, @body, @hash)`,
       ),
       project: db.prepare("INSERT INTO projects VALUES (?, ?, ?, ?, ?, ?, ?, ?)"),
-      problem: db.prepare("INSERT INTO problems VALUES (?, ?, ?)"),
+      problem: db.prepare("INSERT INTO problems VALUES (?, ?, ?, ?)"),
       search: db.prepare("INSERT INTO search VALUES (?, ?, ?)"),
     };
   }
@@ -168,30 +197,45 @@ export class VaultIndex {
   }
 
   /** Reads the whole vault and replaces everything in the index with it. */
-  async reindex(): Promise<ReindexCounts> {
-    const scan = await scanVault(this.vault);
-    const unparsed: { path: string; text: string }[] = [];
-    for (const problem of scan.problems) {
-      if (!isUnparsedMarkdown(problem)) continue;
-      const read = await readText(resolveInVault(this.vault, problem.path).abs, problem.path);
-      if (read !== null) unparsed.push({ path: problem.path, text: read.text });
-    }
-
-    this.write(() => {
-      for (const table of ["entries", "projects", "problems", "search"]) {
-        this.db.prepare(`DELETE FROM ${table}`).run();
-      }
-      for (const entry of scan.entries) this.putEntry(entry);
-      for (const project of scan.projects) this.putProject(project);
-      for (const file of unparsed) this.putSearch(file.path, "unparsed", file.text);
-      for (const p of scan.problems) this.insert.problem.run(p.path, p.code, p.message);
+  reindex(): Promise<ReindexCounts> {
+    return this.oneAtATime(async () => {
+      const paths = [
+        ...(await listMarkdown(this.vault, "projects")),
+        ...(await listMarkdown(this.vault, "entries")),
+      ];
+      const files = await this.readFiles(paths);
+      const yaml = await this.readVaultYaml();
+      this.write(() => {
+        for (const table of ["entries", "projects", "problems", "search"]) {
+          this.db.prepare(`DELETE FROM ${table}`).run();
+        }
+        this.putAll(files, yaml);
+      });
+      return this.counts();
     });
-    return {
-      entries: scan.entries.length,
-      projects: scan.projects.length,
-      unparsed: unparsed.length,
-      problems: scan.problems.length,
-    };
+  }
+
+  /**
+   * Brings the index up to date after files changed, were added or were removed. Each path
+   * (from the vault root, either separator) may be a file or a folder: whatever the index
+   * held at or under it is replaced by what is on disk now. Paths NGZ does not index, such
+   * as `.trash/…`, change nothing; a YAML file at the vault root rereads it. The result is
+   * the same as a full reindex. Throws `VAULT_PATH_OUTSIDE` for a path outside the vault.
+   */
+  update(paths: readonly string[]): Promise<void> {
+    return this.oneAtATime(async () => {
+      const rels = [...new Set(paths.map((p) => resolveInVault(this.vault, p).rel))];
+      const present = new Set<string>();
+      for (const rel of rels) {
+        for (const path of await listMarkdown(this.vault, rel)) present.add(path);
+      }
+      const files = await this.readFiles([...present].sort(compare));
+      const yaml = await this.readVaultYaml();
+      this.write(() => {
+        for (const rel of rels) this.removeUnder(rel);
+        this.putAll(files, yaml);
+      });
+    });
   }
 
   /**
@@ -208,18 +252,56 @@ export class VaultIndex {
       .all(match, limit);
   }
 
-  /** The vault's Problems as of the last reindex, in the order the scan gave them. */
+  /** The vault's Problems as of the last change, by path then code, as the scan gives them. */
   problems(): Problem[] {
     return this.db
       .prepare<[], { path: string; code: string; message: string }>(
         "SELECT path, code, message FROM problems ORDER BY rowid",
       )
       .all()
-      .map((row) => ({ ...row, code: ProblemCode.parse(row.code) }));
+      .map((row) => ({ ...row, code: ProblemCode.parse(row.code) }))
+      .sort((a, b) => compare(a.path, b.path) || compare(a.code, b.code));
   }
 
   close(): void {
     this.db.close();
+  }
+
+  private oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(fn, fn);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async readFiles(paths: readonly string[]): Promise<ReadFile[]> {
+    return mapLimit(paths, async (path): Promise<ReadFile> => {
+      if (markdownKind(path) === "project") {
+        const result = await readProject(this.vault, path);
+        return result.ok ? { kind: "project", file: result.file } : this.unparsed(result.problem);
+      }
+      const result = await readEntry(this.vault, path);
+      return result.ok ? { kind: "entry", file: result.file } : this.unparsed(result.problem);
+    });
+  }
+
+  /** A file NGZ can't parse is still searchable as text (VAULT_FORMAT.md §10). */
+  private async unparsed(problem: Problem): Promise<ReadFile> {
+    if (problem.code === "FILE_MISSING") return { kind: "problem", problem, text: null };
+    const read = await readText(resolveInVault(this.vault, problem.path).abs, problem.path);
+    return { kind: "problem", problem, text: read?.text ?? null };
+  }
+
+  private async readVaultYaml(): Promise<VaultYaml> {
+    const problems: Problem[] = [];
+    const keep = <F>(result: ReadResult<F>): F | null => {
+      if (result.ok) return result.file;
+      problems.push(result.problem);
+      return null;
+    };
+    keep(await readVaultConfig(this.vault));
+    const types = keep(await readTypes(this.vault));
+    const people = keep(await readPeople(this.vault));
+    return { types: types?.data ?? null, people: people?.data ?? null, problems };
   }
 
   private write(fn: () => void): void {
@@ -228,6 +310,101 @@ export class VaultIndex {
     } catch (cause) {
       throw new NgzError("INDEX_FAILED", "could not write the index", { cause });
     }
+  }
+
+  /** Deletes the rows for `rel` and for everything under it, if it is a folder. */
+  private removeUnder(rel: string): void {
+    // Paths under "a/b" sort between "a/b/" and "a/b0": "0" is the character after "/".
+    const from = `${rel}/`;
+    const to = `${rel}0`;
+    const where = "path = ? OR (path >= ? AND path < ?)";
+    for (const table of ["entries", "projects", "search"]) {
+      this.db.prepare(`DELETE FROM ${table} WHERE ${where}`).run(rel, from, to);
+    }
+    this.db.prepare(`DELETE FROM problems WHERE across = 0 AND (${where})`).run(rel, from, to);
+  }
+
+  /** Writes the files read, the YAML files' Problems, and the checks across files. */
+  private putAll(files: readonly ReadFile[], yaml: VaultYaml): void {
+    for (const read of files) {
+      if (read.kind === "entry") this.putEntry(read.file);
+      else if (read.kind === "project") this.putProject(read.file);
+      else {
+        this.putProblem(read.problem, false);
+        if (read.text !== null) this.putSearch(read.problem.path, "unparsed", read.text);
+      }
+    }
+
+    const marks = VAULT_YAML.map(() => "?").join(", ");
+    this.db.prepare(`DELETE FROM problems WHERE path IN (${marks})`).run(...VAULT_YAML);
+    for (const problem of yaml.problems) this.putProblem(problem, false);
+
+    this.db.prepare("DELETE FROM problems WHERE across = 1").run();
+    for (const problem of checkAcrossFiles(
+      yaml.types,
+      yaml.people,
+      this.checkedProjects(),
+      this.checkedEntries(),
+    )) {
+      this.putProblem(problem, true);
+    }
+  }
+
+  private checkedEntries(): CheckedEntry[] {
+    type Row = {
+      path: string;
+      id: string;
+      type: string;
+      project: string | null;
+      people: string;
+      owner: string | null;
+      due: string | null;
+    };
+    return this.db
+      .prepare<[], Row>("SELECT path, id, type, project, people, owner, due FROM entries")
+      .all()
+      .sort((a, b) => compare(a.path, b.path))
+      .map((row) => {
+        const people = StringList.parse(JSON.parse(row.people));
+        return {
+          path: row.path,
+          data: {
+            id: row.id,
+            type: row.type,
+            ...(row.project === null ? {} : { project: row.project }),
+            ...(people.length === 0 ? {} : { people }),
+            ...(row.owner === null ? {} : { owner: row.owner }),
+            ...(row.due === null ? {} : { due: row.due }),
+          },
+        };
+      });
+  }
+
+  private checkedProjects(): CheckedProject[] {
+    return this.db
+      .prepare<[], { path: string; slug: string; owner: string | null }>(
+        "SELECT path, slug, owner FROM projects",
+      )
+      .all()
+      .sort((a, b) => compare(a.path, b.path))
+      .map((row) => ({
+        path: row.path,
+        data: { slug: row.slug, ...(row.owner === null ? {} : { owner: row.owner }) },
+      }));
+  }
+
+  private counts(): ReindexCounts {
+    const count = (sql: string) => this.db.prepare<[], { n: number }>(sql).get()?.n ?? 0;
+    return {
+      entries: count("SELECT count(*) AS n FROM entries"),
+      projects: count("SELECT count(*) AS n FROM projects"),
+      unparsed: count("SELECT count(*) AS n FROM search WHERE kind = 'unparsed'"),
+      problems: count("SELECT count(*) AS n FROM problems"),
+    };
+  }
+
+  private putProblem(problem: Problem, across: boolean): void {
+    this.insert.problem.run(problem.path, problem.code, problem.message, across ? 1 : 0);
   }
 
   private putEntry({ path, data, body, hash }: MarkdownFile<EntryFrontmatter>): void {

@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { scanVault } from "./scan.js";
 import { INDEX_SCHEMA_VERSION, VaultIndex } from "./vault-index.js";
 
 const example = join(dirname(fileURLToPath(import.meta.url)), "../../../examples/vault");
@@ -171,5 +172,167 @@ describe("files with Problems", () => {
       [copy, "DUPLICATE_ID"],
       [blockerPath, "DUPLICATE_ID"],
     ]);
+  });
+});
+
+function noteText(id: string, body: string, extra: string[] = []): string {
+  return [
+    "---",
+    "v: 1",
+    `id: ${id}`,
+    "type: note",
+    ...extra,
+    "occurred: 2026-12-03T09:00:00+03:00",
+    "created: 2026-12-03T09:00:00+03:00",
+    "source: typed",
+    "---",
+    body,
+    "",
+  ].join("\n");
+}
+
+describe("update by path", () => {
+  const note = "entries/2026/12/2026-12-03T0900_note_01JEB00000.md";
+  let index: VaultIndex;
+
+  beforeEach(async () => {
+    index = openIndex();
+    await index.reindex();
+  });
+
+  it("adds, edits and removes one entry", async () => {
+    await write(note, noteText("01JEB0000000000000000000AA", "Zebra crossing near the office."));
+    await index.update([note]);
+    expect(paths(index, "zebra")).toEqual([note]);
+
+    await write(note, noteText("01JEB0000000000000000000AA", "Giraffe crossing instead."));
+    await index.update([note]);
+    expect(paths(index, "zebra")).toEqual([]);
+    expect(paths(index, "giraffe")).toEqual([note]);
+
+    await rm(join(vault, note));
+    await index.update([note]);
+    expect(paths(index, "giraffe")).toEqual([]);
+  });
+
+  it("accepts  separators and repeated paths", async () => {
+    await write(note, noteText("01JEB0000000000000000000AA", "Zebra crossing."));
+    await index.update([note.replaceAll("/", "\\"), note]);
+    expect(paths(index, "zebra")).toEqual([note]);
+  });
+
+  it("removes everything under a folder that was deleted", async () => {
+    await rm(join(vault, "entries/2026/12"), { recursive: true });
+    await index.update(["entries/2026/12"]);
+    expect(paths(index, "pay")).toEqual([]);
+    expect(paths(index, "atlas")).toEqual(["projects/atlas.md"]);
+  });
+
+  it("does not touch a folder whose name only starts the same", async () => {
+    const twin = "entries/2026/12b/2026-12-03T0900_note_01JEB00000.md";
+    await write(twin, noteText("01JEB0000000000000000000AA", "Zebra twin."));
+    await index.update([twin]);
+    await rm(join(vault, "entries/2026/12"), { recursive: true });
+    await index.update(["entries/2026/12"]);
+    expect(paths(index, "zebra")).toEqual([twin]);
+  });
+
+  it("picks up a folder that was moved in", async () => {
+    await write("entries/2027/01/a.md", noteText("01JEB0000000000000000000AA", "Okapi one."));
+    await write("entries/2027/01/b.md", noteText("01JEB0000000000000000000AB", "Okapi two."));
+    await index.update(["entries/2027"]);
+    expect(paths(index, "okapi").sort()).toEqual(["entries/2027/01/a.md", "entries/2027/01/b.md"]);
+  });
+
+  it("ignores files NGZ does not index", async () => {
+    await write(".trash/2026/x.md", noteText("01JEB0000000000000000000AA", "Zebra trash."));
+    await write("entries/.hidden/x.md", noteText("01JEB0000000000000000000AB", "Zebra hidden."));
+    await write("projects/sub/x.md", "---\nv: 1\nslug: x\nname: Zebra\n---\n");
+    await index.update([".trash/2026/x.md", "entries/.hidden/x.md", "projects/sub", "notes.txt"]);
+    expect(paths(index, "zebra")).toEqual([]);
+  });
+
+  it("refuses a path outside the vault", async () => {
+    await expect(index.update(["../elsewhere.md"])).rejects.toMatchObject({
+      code: "VAULT_PATH_OUTSIDE",
+    });
+  });
+
+  it("raises and clears a duplicate id on the other file too", async () => {
+    const copy = blockerPath.replace(".md", " (conflict).md");
+    await write(copy, await readFile(join(vault, blockerPath), "utf8"));
+    await index.update([copy]);
+    expect(index.problems().map((p) => p.path)).toEqual([copy, blockerPath]);
+
+    await rm(join(vault, copy));
+    await index.update([copy]);
+    expect(index.problems()).toEqual([]);
+  });
+
+  it("flags entries when their project file goes, and clears them when it comes back", async () => {
+    const harbor = await readFile(join(vault, "projects/harbor.md"), "utf8");
+    await rm(join(vault, "projects/harbor.md"));
+    await index.update(["projects/harbor.md"]);
+    const missing = index.problems();
+    expect(missing.length).toBeGreaterThan(0);
+    expect(missing.every((p) => p.code === "PROJECT_MISSING")).toBe(true);
+
+    await write("projects/harbor.md", harbor);
+    await index.update(["projects/harbor.md"]);
+    expect(index.problems()).toEqual([]);
+  });
+
+  it("rechecks entries when people.yaml or types.yaml changes", async () => {
+    await write("people.yaml", "- {handle: omar, name: Omar Khalil}\n");
+    await index.update(["people.yaml"]);
+    expect(new Set(index.problems().map((p) => p.code))).toEqual(new Set(["PERSON_UNKNOWN"]));
+
+    await write("types.yaml", "- [not, a, type]\n");
+    await index.update(["types.yaml"]);
+    expect(index.problems()).toContainEqual(
+      expect.objectContaining({ path: "types.yaml", code: "SCHEMA_INVALID" }),
+    );
+  });
+
+  it("keeps a file that stops parsing searchable, and drops its Problem once fixed", async () => {
+    await write(note, "---\nid: [unclosed\n---\nThe quokka budget.\n");
+    await index.update([note]);
+    expect(index.search("quokka")).toEqual([{ path: note, kind: "unparsed" }]);
+    expect(index.problems()).toEqual([
+      expect.objectContaining({ path: note, code: "YAML_INVALID" }),
+    ]);
+
+    await write(note, noteText("01JEB0000000000000000000AA", "The quokka budget."));
+    await index.update([note]);
+    expect(index.search("quokka")).toEqual([{ path: note, kind: "entry" }]);
+    expect(index.problems()).toEqual([]);
+  });
+
+  it("applies overlapping updates in the order they were asked for", async () => {
+    // The first update may read either version; the second starts only after it is written,
+    // so the index ends with the newer text whatever the timing.
+    await write(note, noteText("01JEB0000000000000000000AA", "Zebra first."));
+    const first = index.update([note]);
+    await write(note, noteText("01JEB0000000000000000000AA", "Giraffe second."));
+    const second = index.update([note]);
+    await Promise.all([first, second]);
+    expect(paths(index, "giraffe")).toEqual([note]);
+    expect(paths(index, "zebra")).toEqual([]);
+  });
+});
+
+describe("Problems", () => {
+  it("match a scan of the vault", async () => {
+    await write(
+      "entries/2026/12/x.md",
+      noteText("01JE8ZK3QF7Y2M4N6P8R0T2V4W", "Shares an id.", [
+        "project: nowhere",
+        "people: [zed]",
+      ]),
+    );
+    await write("entries/2026/12/y.md", "no frontmatter here\n");
+    const index = openIndex();
+    await index.reindex();
+    expect(index.problems()).toEqual((await scanVault(vault)).problems);
   });
 });

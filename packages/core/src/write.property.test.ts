@@ -121,7 +121,10 @@ async function keysOnDisk(vault: string, rel: string): Promise<string[]> {
   return Object.keys(parseDocument(split?.yaml ?? "").toJS() as object);
 }
 
-describe("write → read", () => {
+// 150 runs that each create a temp vault: well over 5 s on a slow disk or under virus scanning.
+const PROPERTY_TIMEOUT_MS = 60_000;
+
+describe("write → read", { timeout: PROPERTY_TIMEOUT_MS }, () => {
   it("is the identity for any valid entry and body", async () => {
     await fc.assert(
       fc.asyncProperty(entry, body, (data, text) =>
