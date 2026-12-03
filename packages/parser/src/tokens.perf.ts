@@ -32,3 +32,27 @@ it(`tokenizes a long line against a large vault in under ${LIMIT_MS} ms`, () => 
   console.log(`tokenize ${line.length} chars: p95 ${p95.toFixed(3)} ms`);
   expect(p95).toBeLessThan(LIMIT_MS);
 });
+
+it(`reads a line full of dates in under ${LIMIT_MS} ms`, () => {
+  const tokenize = createTokenizer({ projects: [], people: [], types: [] });
+  const now = new Date(2026, 11, 3, 10, 0);
+  // The slow path: phrases NGZ has no rule for go to chrono-node. 16 dates in one line, where
+  // a typed entry has one or two.
+  const line = Array.from(
+    { length: 4 },
+    (_, i) =>
+      `^yesterday 3pm met ^someday soon maybe later due:next week ^${i + 1} days ago ok ^امس الساعة ٣ مساءً`,
+  ).join(" ");
+
+  for (let i = 0; i < 20; i++) tokenize(line, now);
+  const runs: number[] = [];
+  for (let i = 0; i < 200; i++) {
+    const start = performance.now();
+    tokenize(line, now);
+    runs.push(performance.now() - start);
+  }
+  runs.sort((a, b) => a - b);
+  const p95 = runs[Math.floor(runs.length * 0.95)] ?? Number.POSITIVE_INFINITY;
+  console.log(`tokenize ${line.length} chars of dates: p95 ${p95.toFixed(3)} ms`);
+  expect(p95).toBeLessThan(LIMIT_MS);
+});

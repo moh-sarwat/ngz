@@ -2,11 +2,13 @@ import fc from "fast-check";
 import { expect, it } from "vitest";
 import { createTokenizer } from "./tokens.js";
 
-const tokenize = createTokenizer({
+const tokenizeAt = createTokenizer({
   projects: [{ slug: "atlas", name: "Atlas", aliases: ["الدفع الجديد"] }],
   types: [{ key: "blocker", label: "Blocker", label_ar: "عائق", letter: "b" }],
   people: [{ handle: "sara", aliases: ["سارة"] }],
 });
+const NOW = new Date(2026, 11, 3, 10, 0);
+const tokenize = (text: string) => tokenizeAt(text, NOW);
 
 // Text built from token-like pieces, words in both scripts, spaces and punctuation.
 const piece = fc.constantFrom(
@@ -24,7 +26,13 @@ const piece = fc.constantFrom(
   "+1",
   "^today",
   "^28/11",
+  "^yesterday 3pm",
+  "^امس",
+  "^31/11",
   "due:thu",
+  "due:next week",
+  "3pm",
+  "tue",
   "due:",
   "^",
   "word",

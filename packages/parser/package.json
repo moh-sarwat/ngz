@@ -9,7 +9,8 @@
   },
   "dependencies": {
     "@ngz/contracts": "workspace:*",
-    "@ngz/core": "workspace:*"
+    "@ngz/core": "workspace:*",
+    "chrono-node": "2.10.3"
   },
   "devDependencies": {
     "fast-check": "4.11.0"

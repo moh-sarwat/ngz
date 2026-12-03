@@ -1,9 +1,10 @@
 // Inline tokens (docs/SPEC.md "Capture & parsing", ADR-0010): the first parse stage, run on
 // every keystroke. It finds `#project`, `!type`, `@person`, `+tag`, `^when` and `due:when`,
 // resolves the names against the vault, and returns the text with the used tokens removed.
-// Reading the dates of `^` and `due:` is the dates stage (M0.6b); here they are kept raw.
+// The dates of `^` and `due:` are read here too, as far as they still make sense (dates.ts).
 import { SYSTEM_TYPES } from "@ngz/contracts";
 import { foldForSearch } from "@ngz/core";
+import { type DateLocale, DEFAULT_DATE_LOCALE, type LocalDate, readDate } from "./dates.js";
 
 /** What the tokenizer needs to know about the vault. Build it once, then tokenize often. */
 export interface TokenContext {
@@ -15,6 +16,8 @@ export interface TokenContext {
     label_ar: string;
   }[];
   people: readonly { handle: string; aliases?: readonly string[] | undefined }[];
+  /** `locale` from ngz.yaml; DMY, weeks from Sunday, when absent. */
+  locale?: DateLocale | undefined;
 }
 
 export type TokenKind = "project" | "type" | "person" | "tag" | "when" | "due";
@@ -27,10 +30,13 @@ export interface Token {
   start: number;
   end: number;
   /**
-   * What it names: a project slug, a type key, a handle, a tag, or the date text of `^` and
-   * `due:` (unread until the dates stage). Absent when the name is unknown or ambiguous.
+   * What it names: a project slug, a type key, a handle, a tag, or for `^` and `due:` the
+   * date read, `2026-12-02` or `2026-12-02T15:00`. Absent when the name is unknown or
+   * ambiguous, or the date unreadable.
    */
   value?: string;
+  /** The date read, for `^` and `due:`. */
+  date?: LocalDate;
   /**
    * True when the value went into a field. Only used tokens leave the text; an unknown name,
    * or a second project or type, stays where it was typed (ADR-0010).
@@ -47,9 +53,9 @@ export interface TokenResult {
   /** Handles in the order first mentioned. Unknown but valid handles are included. */
   people: string[];
   tags: string[];
-  /** Raw date text of the first `^when`. */
-  when?: string;
-  /** Raw date text of the first `due:when`. */
+  /** The first readable `^when`: a local date, with a time if one was said. */
+  when?: LocalDate;
+  /** The first readable `due:when`, `YYYY-MM-DD`. A due date has no time. */
   due?: string;
 }
 
@@ -64,7 +70,7 @@ const GLUED = /[\p{L}\p{N}\p{M}_#!@+^]/u;
 const NAME = /[\p{L}\p{N}\p{M}_-]+/uy;
 /** `+tag`: ASCII only, as tags are `[a-z0-9-]` in the vault. */
 const TAG = /[A-Za-z0-9-]+/y;
-/** Date text after `^` or `due:`: up to the next space. M0.6b reads further where it can. */
+/** An unreadable date after `^` or `due:`: the word typed, kept as an unused token. */
 const DATE_TEXT = /\S+/y;
 const DUE = /due:/iy;
 const HANDLE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -90,7 +96,7 @@ function claim(map: Lookup, name: string, value: string): void {
 }
 
 /** Prebuilt name tables; tokenizing then costs one map lookup per token. */
-export function createTokenizer(context: TokenContext): (text: string) => TokenResult {
+export function createTokenizer(context: TokenContext): (text: string, now?: Date) => TokenResult {
   const projects: Lookup = new Map();
   // Slugs first and alone: a slug always wins over another project's alias.
   for (const p of context.projects) projects.set(nameKey(p.slug), p.slug);
@@ -125,13 +131,18 @@ export function createTokenizer(context: TokenContext): (text: string) => TokenR
     return HANDLE.test(handle) ? handle : undefined; // a new person, added on save
   };
 
-  return (text) => tokenize(text, { projects, types, resolvePerson });
+  const locale = context.locale ?? DEFAULT_DATE_LOCALE;
+  return (text, now = new Date()) =>
+    tokenize(text, { projects, types, resolvePerson, locale, now });
 }
 
 interface Resolvers {
   projects: Lookup;
   types: Lookup;
   resolvePerson: (name: string) => string | undefined;
+  locale: DateLocale;
+  /** Dates are read relative to this moment, in local time. */
+  now: Date;
 }
 
 function match(re: RegExp, text: string, at: number): string | undefined {
@@ -167,11 +178,25 @@ function readToken(text: string, i: number, r: Resolvers): Omit<Token, "used"> |
   }
   const isDue = sigil === "d" || sigil === "D" ? match(DUE, text, i) !== undefined : false;
   if (sigil === "^" || isDue) {
+    const kind = isDue ? "due" : "when";
     const from = i + (isDue ? 4 : 1);
-    const date = match(DATE_TEXT, text, from)?.replace(TRAILING, "");
-    if (!date) return undefined;
-    const end = from + date.length;
-    return { kind: isDue ? "due" : "when", raw: text.slice(i, end), start: i, end, value: date };
+    const read = readDate(text, from, isDue ? "future" : "past", r.now, r.locale);
+    if (read !== undefined) {
+      const { date, time } = read.value;
+      const value = time === undefined ? date : `${date}T${time}`;
+      return {
+        kind,
+        raw: text.slice(i, read.end),
+        start: i,
+        end: read.end,
+        value,
+        date: read.value,
+      };
+    }
+    const word = match(DATE_TEXT, text, from)?.replace(TRAILING, "");
+    if (!word) return undefined;
+    const end = from + word.length;
+    return { kind, raw: text.slice(i, end), start: i, end };
   }
   return undefined;
 }
@@ -191,10 +216,20 @@ function tokenize(text: string, r: Resolvers): TokenResult {
     switch (token.kind) {
       case "project":
       case "type":
-      case "when":
-      case "due":
         if (result[token.kind] === undefined) {
           result[token.kind] = v;
+          token.used = true;
+        }
+        break;
+      case "when":
+        if (result.when === undefined && token.date !== undefined) {
+          result.when = token.date;
+          token.used = true;
+        }
+        break;
+      case "due":
+        if (result.due === undefined && token.date !== undefined) {
+          result.due = token.date.date;
           token.used = true;
         }
         break;
