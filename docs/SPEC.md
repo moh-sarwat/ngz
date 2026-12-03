@@ -432,7 +432,36 @@ Quality checks are automated, so Claude Code can work in small pull requests and
 
 Six milestones, each closed by a gate you can check. NGZ replaces paper at M1, before any AI exists; the model only enters at M3, after the bake-off has picked it.
 
-&#91;embedded content: NGZ roadmap · 6 milestones, each closed by a gate\]
+NGZ becomes usable daily at M1; the AI arrives at M3
+M0 · Foundations
+Monorepo, CI on Windows, macOS and Linux, vault format v1, core read/write, index, CLI
+
+Gate: CLI adds entries with syntax; files round-trip; 10k reindex ≤ 15 s; CI green on all 3
+
+M1 · Desktop app, no AI
+Capture, projects, timeline, status card, shortcuts, palette, quick capture, AR/EN UI
+
+Gate: you use it daily for a week without AI; Enter-to-disk ≤ 50 ms
+
+M2 · Model bake-off
+Eval datasets, benchmark runner, runtime adapter, model catalog, rules-only baseline
+
+Gate: an ADR names the default model, or rules-only, backed by its eval report
+
+M3 · AI in the app
+AI process, ghost chips, background fill, Review queue, corrections, status suggestions
+
+Gate: the default model passes every eval gate inside the app, not just the harness
+
+M4 · Meetings and briefs
+Meeting-notes mode, paste-and-split, briefs, Markdown/HTML/PDF export, present mode
+
+Gate: a real week of meeting notes and a weekly brief, produced end to end
+
+M5 · Public 0.1
+Installers for 3 operating systems, README and docs, contribution setup, first release
+
+Gate: a newcomer installs and logs a first entry within 5 minutes using the README
 
 Milestones are sequential; no dates are set yet, because Claude Code's pace on M0 will show what's realistic. Each milestone opens with a plan-mode session and closes with its gate checked by you.
 
@@ -452,3 +481,16 @@ The biggest risk is a 2B model being too slow or inaccurate on an 8 GB CPU machi
 | Small maintainer team once public | Config-based extension, strong docs, "good first issue" labels |
 
 **Not in v1**: phones, multiple users or a sync service, audio transcription, calendar or email integration, a plugin API, cloud AI.
+
+## Decided questions
+
+Answered by Mohamed on 2026-12-03 and recorded in [ADR-0006](adr/0006-open-questions-answered.md).
+
+| Question | Answer |
+| --- | --- |
+| Default quick-capture hotkey | `Ctrl+Alt+N`, configurable |
+| First day of "this week" in briefs | Sunday by default; `week_start` in `ngz.yaml` changes it |
+| GitHub home | https://github.com/moh-sarwat/ngz |
+| Wordmark | The N rotated into a Z; designed later |
+| Import of existing notes (Markdown, CSV) | Later, not in v1 |
+| Opt-in automatic Git commits of the vault as a backup | Yes; scheduled when M1 is broken down |
