@@ -6,5 +6,12 @@
   "license": "Apache-2.0",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ngz/contracts": "workspace:*",
+    "@ngz/core": "workspace:*"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
   }
 }
