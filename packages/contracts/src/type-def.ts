@@ -51,3 +51,63 @@ export const TypesFile = z.array(TypeDef).superRefine((types, ctx) => {
   );
 });
 export type TypesFile = z.infer<typeof TypesFile>;
+
+/**
+ * The types a new vault starts with; examples/vault/types.yaml holds the same list. Also
+ * used to decide which entries are open loops while types.yaml is unusable (ADR-0009).
+ */
+export const DEFAULT_TYPES: TypesFile = TypesFile.parse([
+  { key: "update", label: "Update", label_ar: "تحديث", letter: "u", loop: false },
+  {
+    key: "blocker",
+    label: "Blocker",
+    label_ar: "عائق",
+    letter: "b",
+    loop: true,
+    keywords: ["blocked", "stuck", "can't proceed", "متوقف"],
+  },
+  {
+    key: "decision",
+    label: "Decision",
+    label_ar: "قرار",
+    letter: "d",
+    loop: false,
+    keywords: ["decided", "agreed", "approved", "تقرر"],
+  },
+  { key: "meeting", label: "Meeting", label_ar: "اجتماع", letter: "m", loop: false },
+  { key: "discussion", label: "Discussion", label_ar: "نقاش", letter: "c", loop: false },
+  {
+    key: "objection",
+    label: "Objection",
+    label_ar: "اعتراض",
+    letter: "o",
+    loop: true,
+    keywords: ["objected", "pushed back", "disagrees"],
+  },
+  {
+    key: "risk",
+    label: "Risk",
+    label_ar: "مخاطرة",
+    letter: "r",
+    loop: true,
+    keywords: ["risk", "might slip", "concern"],
+  },
+  {
+    key: "action",
+    label: "Action",
+    label_ar: "إجراء",
+    letter: "a",
+    loop: true,
+    fields: ["owner", "due"],
+  },
+  {
+    key: "waiting",
+    label: "Waiting on",
+    label_ar: "بانتظار",
+    letter: "w",
+    loop: true,
+    fields: ["owner", "due"],
+    keywords: ["waiting for", "pending from"],
+  },
+  { key: "note", label: "Note", label_ar: "ملاحظة", letter: "n", loop: false },
+]);

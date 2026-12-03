@@ -1,5 +1,6 @@
 // Property: after any sequence of file changes, each followed by update() of the path that
-// changed, the index holds exactly what a full reindex of the same vault would give.
+// changed, the index holds exactly what a full reindex of the same vault would give, and
+// so does the derived state (open loops, project status, Inbox).
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -30,11 +31,14 @@ const ids = [
 const slugs = ["atlas", "harbor", "kite"];
 const handles = ["sara", "omar", "zed"];
 const words = ["payment", "zebra", "الدفع", "مراجعة", "okapi"];
+/** Entry kinds: plain, a loop, one that resolves another id, and a project status. */
+const kinds = ["note", "risk", "resolution", "status"] as const;
 
 type Op =
   | {
       op: "entry";
       path: string;
+      kind: (typeof kinds)[number];
       id: string;
       project: string | null;
       person: string | null;
@@ -44,12 +48,14 @@ type Op =
   | { op: "broken"; path: string; word: string }
   | { op: "remove"; path: string }
   | { op: "folder"; path: string }
-  | { op: "people"; handles: string[] };
+  | { op: "people"; handles: string[] }
+  | { op: "types"; noteIsLoop: boolean | null };
 
 const opArb: fc.Arbitrary<Op> = fc.oneof(
   fc.record({
     op: fc.constant("entry" as const),
     path: fc.constantFrom(...entryPaths),
+    kind: fc.constantFrom(...kinds),
     id: fc.constantFrom(...ids),
     project: fc.option(fc.constantFrom(...slugs, "nowhere")),
     person: fc.option(fc.constantFrom(...handles)),
@@ -76,6 +82,8 @@ const opArb: fc.Arbitrary<Op> = fc.oneof(
     op: fc.constant("people" as const),
     handles: fc.subarray(handles),
   }),
+  // null writes an unusable types.yaml, so the built-in loop types apply (ADR-0009).
+  fc.record({ op: fc.constant("types" as const), noteIsLoop: fc.option(fc.boolean()) }),
 );
 
 /** Applies one change to the vault and returns the path to pass to update(). */
@@ -86,7 +94,11 @@ async function apply(vault: string, change: Op): Promise<string> {
   };
   switch (change.op) {
     case "entry": {
-      const lines = ["---", "v: 1", `id: ${change.id}`, "type: note"];
+      const lines = ["---", "v: 1", `id: ${change.id}`, `type: ${change.kind}`];
+      if (change.kind === "resolution") {
+        lines.push(`resolves: ${ids.find((other) => other !== change.id)}`);
+      }
+      if (change.kind === "status") lines.push("status: at-risk");
       if (change.project !== null) lines.push(`project: ${change.project}`);
       if (change.person !== null) lines.push(`people: [${change.person}]`);
       lines.push(
@@ -127,6 +139,14 @@ async function apply(vault: string, change: Op): Promise<string> {
         change.handles.map((h) => `- {handle: ${h}, name: ${h}}\n`).join(""),
       );
       return "people.yaml";
+    case "types":
+      await put(
+        "types.yaml",
+        change.noteIsLoop === null
+          ? "- {key: [unclosed\n"
+          : `- {key: note, label: Note, label_ar: ملاحظة, letter: n, loop: ${change.noteIsLoop}}\n`,
+      );
+      return "types.yaml";
   }
 }
 
@@ -139,7 +159,11 @@ function dump(vault: string, index: VaultIndex) {
       entries: all("SELECT * FROM entries ORDER BY path"),
       projects: all("SELECT * FROM projects ORDER BY path"),
       search: all("SELECT path, kind, text FROM search ORDER BY path, kind"),
+      loopTypes: all("SELECT key FROM loop_types ORDER BY key"),
       problems: index.problems(),
+      openLoops: index.openLoops(),
+      projectStates: index.projectStates(),
+      inbox: index.inbox(),
     };
   } finally {
     db.close();
