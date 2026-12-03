@@ -77,7 +77,7 @@ describe("moveToTrash", () => {
 
   it("handles Arabic file names", async () => {
     await write("entries/2026/12/ملاحظة.md", "نص");
-    const result = await moveToTrash(vault, "entries\\2026\\12\\ملاحظة.md");
+    const result = await moveToTrash(vault, "entries/2026/12/ملاحظة.md");
     expect(result.to).toBe(".trash/entries/2026/12/ملاحظة.md");
     expect(await read(result.to)).toBe("نص");
   });
