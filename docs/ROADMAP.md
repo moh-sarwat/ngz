@@ -47,7 +47,7 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
       Split into three PRs; tokens and dates follow ADR-0010.
   - [x] **M0.6a Tokens.** `#project`, `!type`, `@person`, `+tag`, `^when`, `due:` with their
         places in the text; names folded as in search; unused tokens stay in the text.
-  - [ ] **M0.6b Dates.** chrono-node for English, NGZ rules for Arabic day words and
+  - [x] **M0.6b Dates.** chrono-node for English, NGZ rules for Arabic day words and
         Eastern Arabic numerals, `date_order` and `week_start`; `^` reads past, `due:` ahead.
   - [ ] **M0.6c Rules and pipeline.** Alias matching (exact, then fuzzy), type keywords,
         dates in the sentence, merge (typed beats rules); timing ≤ 20 ms.

@@ -25,7 +25,10 @@ const context: TokenContext = {
     { handle: "omar", aliases: [] },
   ],
 };
-const tokenize = createTokenizer(context);
+const tokenizeAt = createTokenizer(context);
+// Thursday 3 December 2026, 10:00 local time: every date below is read from here.
+const NOW = new Date(2026, 11, 3, 10, 0);
+const tokenize = (text: string) => tokenizeAt(text, NOW);
 
 describe("nameKey", () => {
   it.each([
@@ -61,12 +64,22 @@ describe("fields from tokens", () => {
     ["اتصل ب @سارة", { people: ["sara"] }, "اتصل ب @سارة"],
     ["met @nadia", { people: ["nadia"] }, "met @nadia"],
     ["contract +legal +Q4-plan", { tags: ["legal", "q4-plan"] }, "contract"],
-    ["^yesterday met vendor", { when: "yesterday" }, "met vendor"],
-    ["^28/11 signed", { when: "28/11" }, "signed"],
-    ["^-2d signed", { when: "-2d" }, "signed"],
-    ["send report due:thu", { due: "thu" }, "send report"],
-    ["send report due:15/12.", { due: "15/12" }, "send report."],
-    ["send report DUE:thu now", { due: "thu" }, "send report now"],
+    ["^yesterday met vendor", { when: { date: "2026-12-02" } }, "met vendor"],
+    ["^yesterday 3pm met Sara", { when: { date: "2026-12-02", time: "15:00" } }, "met Sara"],
+    [
+      "^امس الساعة ٣ مساءً قابلت سارة",
+      { when: { date: "2026-12-02", time: "15:00" } },
+      "قابلت سارة",
+    ],
+    ["^الثلاثاء وقعنا", { when: { date: "2026-12-01" } }, "وقعنا"],
+    ["^28/11 signed", { when: { date: "2026-11-28" } }, "signed"],
+    ["^-2d signed", { when: { date: "2026-12-01" } }, "signed"],
+    ["send report due:thu", { due: "2026-12-03" }, "send report"],
+    ["send report due:next week", { due: "2026-12-12" }, "send report"],
+    ["call due:thu 5pm", { due: "2026-12-03" }, "call 5pm"],
+    ["ارسل التقرير due:الخميس الجاي", { due: "2026-12-10" }, "ارسل التقرير"],
+    ["send report due:15/12.", { due: "2026-12-15" }, "send report."],
+    ["send report DUE:thu now", { due: "2026-12-03" }, "send report now"],
   ])("%s", (input, fields, text) => {
     const r = tokenize(input);
     expect(r).toMatchObject({ people: [], tags: [], ...fields, text });
@@ -79,8 +92,8 @@ describe("fields from tokens", () => {
       type: "action",
       people: ["sara"],
       tags: ["legal"],
-      due: "thu",
-      when: "today",
+      due: "2026-12-03",
+      when: { date: "2026-12-03" },
       text: "@sara ترسل العقد",
     });
     expect(r.tokens.map((t) => t.kind)).toEqual([
@@ -116,6 +129,30 @@ describe("fields from tokens", () => {
 });
 
 describe("nothing typed is lost (ADR-0010)", () => {
+  it("keeps a date it cannot read in the text, with no value", () => {
+    const r = tokenize("^someday due:31/11 met vendor");
+    expect(r.when).toBeUndefined();
+    expect(r.due).toBeUndefined();
+    expect(r.text).toBe("^someday due:31/11 met vendor");
+    expect(r.tokens).toEqual([
+      { kind: "when", raw: "^someday", start: 0, end: 8, used: false },
+      { kind: "due", raw: "due:31/11", start: 9, end: 18, used: false },
+    ]);
+  });
+
+  it("gives a date token its date and the place of all its words", () => {
+    const [t] = tokenize("^yesterday 3pm met").tokens;
+    expect(t).toEqual({
+      kind: "when",
+      raw: "^yesterday 3pm",
+      start: 0,
+      end: 14,
+      value: "2026-12-02T15:00",
+      date: { date: "2026-12-02", time: "15:00" },
+      used: true,
+    });
+  });
+
   it("keeps an unknown project or type in the text, with no value", () => {
     const r = tokenize("#zephyr !zzz kickoff");
     expect(r.project).toBeUndefined();
@@ -139,7 +176,12 @@ describe("nothing typed is lost (ADR-0010)", () => {
 
   it("uses the first project, type and date; the later ones stay in the text", () => {
     const r = tokenize("#atlas #harbor !b !d ^today ^tue due:thu due:fri");
-    expect(r).toMatchObject({ project: "atlas", type: "blocker", when: "today", due: "thu" });
+    expect(r).toMatchObject({
+      project: "atlas",
+      type: "blocker",
+      when: { date: "2026-12-03" },
+      due: "2026-12-03",
+    });
     expect(r.text).toBe("#harbor !d ^tue due:fri");
   });
 });
