@@ -33,6 +33,12 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
 - [ ] **M0.4 Index.** better-sqlite3 schema; FTS5 with Arabic normalisation (alef forms,
       taa marbuta, alef maqsura, diacritics, tatweel) at index and query time; incremental
       update by file path; full reindex. Perf test: 10,000 generated entries ≤ 15 s.
+      Split into two PRs; word matching follows ADR-0008.
+  - [x] **M0.4a Index and search.** Arabic folding and article stripping, schema
+        (entries, projects, Problems, FTS5), self-rebuild on schema change or damage,
+        full reindex, search; unparsed files searchable as text.
+  - [ ] **M0.4b Incremental update and perf.** Update or remove one file by path;
+        10,000-entry reindex ≤ 15 s; incremental = full rebuild.
 - [ ] **M0.5 Derived state.** Open loops, project status from `status` entries, Inbox.
 - [ ] **M0.6 Parser: tokens, rules, dates.** `#project` (slug or alias), `!x`/`!type`,
       `@handle`, `^when`, `due:`, `+tag`; English dates via chrono-node; Arabic day words and

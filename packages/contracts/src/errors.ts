@@ -24,6 +24,8 @@ export const NgzErrorCode = z.enum([
   "VAULT_FILE_NOT_FOUND",
   /** Only entry and project files can be moved to the trash. */
   "VAULT_NOT_TRASHABLE",
+  /** The search index in .ngz/ could not be opened or written (permissions, disk full). */
+  "INDEX_FAILED",
 ]);
 export type NgzErrorCode = z.infer<typeof NgzErrorCode>;
 
