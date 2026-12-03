@@ -39,7 +39,8 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
         full reindex, search; unparsed files searchable as text.
   - [x] **M0.4b Incremental update and perf.** Update or remove one file by path;
         10,000-entry reindex ≤ 15 s; incremental = full rebuild.
-- [ ] **M0.5 Derived state.** Open loops, project status from `status` entries, Inbox.
+- [x] **M0.5 Derived state.** Open loops, project status from `status` entries, Inbox.
+      Read from the index; ADR-0009 covers a broken `types.yaml` and status ties.
 - [ ] **M0.6 Parser: tokens, rules, dates.** `#project` (slug or alias), `!x`/`!type`,
       `@handle`, `^when`, `due:`, `+tag`; English dates via chrono-node; Arabic day words and
       Eastern Arabic numerals; `date_order` from ngz.yaml. Table-driven tests, en + ar.

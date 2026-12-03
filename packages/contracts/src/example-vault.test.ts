@@ -8,7 +8,7 @@ import { parse } from "yaml";
 import { EntryFrontmatter } from "./entry.js";
 import { PeopleFile } from "./person.js";
 import { ProjectFrontmatter } from "./project.js";
-import { TypesFile } from "./type-def.js";
+import { DEFAULT_TYPES, TypesFile } from "./type-def.js";
 import { resolveVaultConfig, VaultConfig } from "./vault-config.js";
 
 const vault = join(dirname(fileURLToPath(import.meta.url)), "../../../examples/vault");
@@ -54,6 +54,8 @@ describe("examples/vault", () => {
   it("types.yaml is valid", () => {
     const result = TypesFile.safeParse(yamlFile("types.yaml"));
     expect(result.error?.issues).toBeUndefined();
+    // The example is also the list a new vault starts with (ADR-0009).
+    expect(result.data).toEqual(DEFAULT_TYPES);
   });
 
   it("people.yaml is valid", () => {

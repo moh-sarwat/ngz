@@ -9,16 +9,25 @@
 // reindex would.
 import { mkdirSync, rmSync } from "node:fs";
 import {
+  DEFAULT_TYPES,
   type EntryFrontmatter,
+  type EntrySummary,
   NgzError,
   type PeopleFile,
   type Problem,
   ProblemCode,
   type ProjectFrontmatter,
+  type ProjectState,
   type TypesFile,
 } from "@ngz/contracts";
 import Database from "better-sqlite3";
 import { z } from "zod";
+import {
+  type OpenLoopsQuery,
+  queryInbox,
+  queryOpenLoops,
+  queryProjectStates,
+} from "./derived-state.js";
 import { readText } from "./file-io.js";
 import {
   type MarkdownFile,
@@ -35,7 +44,7 @@ import { compare, listMarkdown, mapLimit, markdownKind } from "./vault-files.js"
 import { resolveInVault } from "./vault-path.js";
 
 /** Bump when the schema changes: an index with another version is rebuilt from the vault. */
-export const INDEX_SCHEMA_VERSION = 2;
+export const INDEX_SCHEMA_VERSION = 3;
 
 const SCHEMA = `
 CREATE TABLE entries (
@@ -81,6 +90,9 @@ CREATE TABLE problems (
   across INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX problems_path ON problems (path);
+-- Entry types that stay open until resolved: from types.yaml, or the built-in list while
+-- types.yaml is unusable (ADR-0009). Rewritten on every change, like the checks.
+CREATE TABLE loop_types (key TEXT PRIMARY KEY) STRICT;
 CREATE VIRTUAL TABLE search USING fts5 (
   path UNINDEXED,
   kind UNINDEXED,
@@ -133,7 +145,10 @@ export class VaultIndex {
    */
   readonly fresh: boolean;
 
-  private readonly insert: Record<"entry" | "project" | "problem" | "search", Database.Statement>;
+  private readonly insert: Record<
+    "entry" | "project" | "problem" | "search" | "loopType",
+    Database.Statement
+  >;
   /** Reindexes and updates run one at a time, so a slow read can't overwrite a newer one. */
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -152,6 +167,7 @@ export class VaultIndex {
       project: db.prepare("INSERT INTO projects VALUES (?, ?, ?, ?, ?, ?, ?, ?)"),
       problem: db.prepare("INSERT INTO problems VALUES (?, ?, ?, ?)"),
       search: db.prepare("INSERT INTO search VALUES (?, ?, ?)"),
+      loopType: db.prepare("INSERT INTO loop_types VALUES (?)"),
     };
   }
 
@@ -263,6 +279,21 @@ export class VaultIndex {
       .sort((a, b) => compare(a.path, b.path) || compare(a.code, b.code));
   }
 
+  /** Open loops, oldest first (docs/VAULT_FORMAT.md §7, ADR-0009). */
+  openLoops(query: OpenLoopsQuery = {}): EntrySummary[] {
+    return queryOpenLoops(this.db, query);
+  }
+
+  /** Every project file, by path, with its status from its latest `status` entry. */
+  projectStates(): ProjectState[] {
+    return queryProjectStates(this.db);
+  }
+
+  /** Entries with no project, newest first. */
+  inbox(): EntrySummary[] {
+    return queryInbox(this.db);
+  }
+
   close(): void {
     this.db.close();
   }
@@ -338,6 +369,11 @@ export class VaultIndex {
     const marks = VAULT_YAML.map(() => "?").join(", ");
     this.db.prepare(`DELETE FROM problems WHERE path IN (${marks})`).run(...VAULT_YAML);
     for (const problem of yaml.problems) this.putProblem(problem, false);
+
+    this.db.prepare("DELETE FROM loop_types").run();
+    for (const type of yaml.types ?? DEFAULT_TYPES) {
+      if (type.loop) this.insert.loopType.run(type.key);
+    }
 
     this.db.prepare("DELETE FROM problems WHERE across = 1").run();
     for (const problem of checkAcrossFiles(

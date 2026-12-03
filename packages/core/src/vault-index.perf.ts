@@ -93,6 +93,18 @@ it(`reindexes ${COUNT} entries in at most ${LIMIT_MS / 1000} s`, async () => {
     console.log(
       `update of 1 entry in a ${COUNT}-entry index: ${Math.round(performance.now() - startOne)} ms`,
     );
+
+    // Derived state: no limit set yet; logged so the M0 gate review can see the numbers.
+    const time = (label: string, fn: () => unknown[]) => {
+      const startQuery = performance.now();
+      const rows = fn().length;
+      const ms = Math.round(performance.now() - startQuery);
+      console.log(`${label}: ${rows} rows in ${ms} ms`);
+    };
+    time("open loops, all projects", () => index.openLoops());
+    time("open loops, one project", () => index.openLoops({ project: "atlas" }));
+    time("project states", () => index.projectStates());
+    time("inbox", () => index.inbox());
   } finally {
     index.close();
   }
