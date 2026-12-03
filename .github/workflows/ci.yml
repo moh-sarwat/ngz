@@ -32,6 +32,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm perf
+      - name: The built ngz command runs
+        shell: bash
+        run: |
+          pnpm ngz init "$RUNNER_TEMP/vault"
+          pnpm ngz --vault "$RUNNER_TEMP/vault" add '!n hello from CI @ci +smoke'
+          pnpm ngz --vault "$RUNNER_TEMP/vault" reindex
 
   dco:
     name: DCO sign-off

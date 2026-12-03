@@ -1,0 +1,278 @@
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
+import { readEntry, VaultIndex } from "@ngz/core";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { EXIT, type Io } from "./io.js";
+import { run } from "./main.js";
+
+const EXAMPLE = resolve(import.meta.dirname, "../../../examples/vault");
+/** Thursday 3 December 2026, 10:14 local time. */
+const NOW = new Date(2026, 11, 3, 10, 14, 30);
+
+let tmp: string;
+
+beforeEach(async () => {
+  tmp = await mkdtemp(join(tmpdir(), "ngz-cli-"));
+});
+
+afterEach(async () => {
+  await rm(tmp, { recursive: true, force: true });
+});
+
+interface Ran {
+  code: number;
+  out: string;
+  err: string;
+}
+
+async function ngz(
+  argv: string[],
+  options: { cwd?: string; env?: Record<string, string> } = {},
+): Promise<Ran> {
+  const out: string[] = [];
+  const err: string[] = [];
+  const io: Io = {
+    out: (line) => out.push(line),
+    err: (line) => err.push(line),
+    cwd: options.cwd ?? tmp,
+    env: options.env ?? {},
+    now: () => NOW,
+  };
+  const code = await run(argv, io);
+  return { code, out: out.join("\n"), err: err.join("\n") };
+}
+
+/** A copy of examples/vault (projects atlas and harbor, people sara and omar). */
+async function exampleVault(): Promise<string> {
+  const vault = join(tmp, "vault");
+  await cp(EXAMPLE, vault, { recursive: true });
+  return vault;
+}
+
+async function entryFiles(vault: string): Promise<string[]> {
+  const files = await readdir(join(vault, "entries"), { recursive: true });
+  return files
+    .filter((f) => f.endsWith(".md"))
+    .map((f) => `entries/${f.replaceAll("\\", "/")}`)
+    .sort();
+}
+
+/** Runs `ngz add` and returns the one entry file it created. */
+async function addOne(vault: string, text: string) {
+  const before = new Set(await entryFiles(vault));
+  const ran = await ngz(["add", text], { cwd: vault });
+  const created = (await entryFiles(vault)).filter((f) => !before.has(f));
+  expect(created).toHaveLength(1);
+  const read = await readEntry(vault, created[0] as string);
+  if (!read.ok) throw new Error(read.problem.message);
+  return { ran, file: read.file };
+}
+
+describe("ngz", () => {
+  it("prints the usage for --help, and to stderr with exit 2 when no command is given", async () => {
+    const help = await ngz(["--help"]);
+    expect(help.code).toBe(EXIT.ok);
+    expect(help.out).toContain("ngz add '<text>'");
+    const none = await ngz([]);
+    expect(none.code).toBe(EXIT.usage);
+    expect(none.err).toContain("Usage:");
+  });
+
+  it("exits 2 on an unknown command or option", async () => {
+    expect((await ngz(["bogus"])).code).toBe(EXIT.usage);
+    const option = await ngz(["reindex", "--nope"]);
+    expect(option.code).toBe(EXIT.usage);
+    expect(option.err).toContain("--nope");
+  });
+});
+
+describe("ngz init", () => {
+  it("makes the working folder a vault, or the folder given", async () => {
+    const here = await ngz(["init"]);
+    expect(here.code).toBe(EXIT.ok);
+    expect(here.out).toContain(`Created a vault in ${tmp}`);
+    expect(await readFile(join(tmp, "ngz.yaml"), "utf8")).toContain("format: 1");
+
+    const there = await ngz(["init", "inner"]);
+    expect(there.code).toBe(EXIT.ok);
+    expect(await readFile(join(tmp, "inner", "types.yaml"), "utf8")).toContain("key: blocker");
+  });
+
+  it("refuses an existing vault with exit 1", async () => {
+    await ngz(["init"]);
+    const again = await ngz(["init"]);
+    expect(again.code).toBe(EXIT.failed);
+    expect(again.err).toContain("VAULT_FILE_EXISTS");
+  });
+
+  it("refuses both a folder and --vault", async () => {
+    expect((await ngz(["init", "a", "--vault", "b"])).code).toBe(EXIT.usage);
+  });
+});
+
+describe("finding the vault", () => {
+  it("walks up from the working folder to the nearest ngz.yaml", async () => {
+    const vault = await exampleVault();
+    const deep = join(vault, "entries", "2026");
+    expect((await ngz(["reindex"], { cwd: deep })).code).toBe(EXIT.ok);
+  });
+
+  it("uses --vault first, then NGZ_VAULT", async () => {
+    const vault = await exampleVault();
+    const env = { NGZ_VAULT: join(tmp, "nowhere") };
+    expect((await ngz(["reindex", "--vault", relative(tmp, vault)], { env })).code).toBe(EXIT.ok);
+    const fromEnv = await ngz(["reindex"], { env });
+    expect(fromEnv.code).toBe(EXIT.failed);
+    expect(fromEnv.err).toContain("(from NGZ_VAULT) is not a vault");
+    expect((await ngz(["reindex"], { env: { NGZ_VAULT: vault } })).code).toBe(EXIT.ok);
+  });
+
+  it("says how to make one when there is none", async () => {
+    const ran = await ngz(["add", "hello"], { cwd: tmp, env: { NGZ_VAULT: tmp } });
+    expect(ran.code).toBe(EXIT.failed);
+    expect(ran.err).toContain("VAULT_NOT_FOUND");
+  });
+});
+
+describe("ngz add", () => {
+  it("saves what the tokens say, with the tokens taken out of the text", async () => {
+    const vault = await exampleVault();
+    const { ran, file } = await addOne(vault, "#atlas !b risk review redone @sara +legal");
+    expect(ran.code).toBe(EXIT.ok);
+    expect(ran.out).toContain("Saved blocker in atlas · @sara · +legal");
+    expect(file.path).toMatch(/^entries\/2026\/12\/2026-12-03T1014_blocker_[0-9A-Z]{10}\.md$/);
+    expect(file.data).toMatchObject({
+      type: "blocker",
+      project: "atlas",
+      people: ["sara"],
+      tags: ["legal"],
+      source: "cli",
+      parse: { by: "tokens", reviewed: true },
+    });
+    expect(file.data.occurred).toBe(file.data.created);
+    expect(file.data.created).toMatch(/^2026-12-03T10:14:30[+-]\d\d:\d\d$/);
+    expect(file.body).toBe("risk review redone @sara\n");
+  });
+
+  it("joins words given without quotes", async () => {
+    const vault = await exampleVault();
+    const before = await entryFiles(vault);
+    expect((await ngz(["add", "!u", "shipped", "it"], { cwd: vault })).code).toBe(EXIT.ok);
+    const [path] = (await entryFiles(vault)).filter((f) => !before.includes(f));
+    const read = await readEntry(vault, path as string);
+    expect(read.ok && read.file.body).toBe("shipped it\n");
+  });
+
+  it("uses the rules, and saves a note in the Inbox when nothing names a type or project", async () => {
+    const vault = await exampleVault();
+    const { ran, file } = await addOne(vault, "met the harbour team yesterday");
+    expect(ran.code).toBe(EXIT.ok);
+    expect(file.data.type).toBe("note");
+    expect(file.data.project).toBeUndefined();
+    expect(file.data.occurred).toMatch(/^2026-12-02T10:14:30/);
+    expect(file.data.parse).toEqual({ by: "rules", reviewed: false });
+    expect(ran.out).toContain("note in the Inbox");
+    expect(ran.out).toContain("Did you mean #harbor? Not applied.");
+    expect(ran.out).toContain("saved as note");
+  });
+
+  it("saves Arabic text and keeps an unknown #name in it", async () => {
+    const vault = await exampleVault();
+    const { ran, file } = await addOne(vault, "!d #nope تقرر تأجيل الإطلاق ^أمس");
+    expect(ran.code).toBe(EXIT.ok);
+    expect(file.data.type).toBe("decision");
+    expect(file.data.occurred).toMatch(/^2026-12-02T10:14/);
+    expect(file.body).toBe("#nope تقرر تأجيل الإطلاق\n");
+    expect(ran.out).toContain("#nope names no project");
+  });
+
+  it("sets owner and due on an action", async () => {
+    const vault = await exampleVault();
+    const { file } = await addOne(vault, "!a send the contract @omar due:next week #harbor");
+    expect(file.data).toMatchObject({ type: "action", owner: "omar", due: "2026-12-12" });
+  });
+
+  it("adds a new @person to people.yaml", async () => {
+    const vault = await exampleVault();
+    const { ran, file } = await addOne(vault, "!n lunch with @lina");
+    expect(file.data.people).toEqual(["lina"]);
+    expect(ran.out).toContain("Added @lina to people.yaml");
+    expect(await readFile(join(vault, "people.yaml"), "utf8")).toMatch(
+      /\n- \{handle: lina, name: lina\}\n$/,
+    );
+  });
+
+  it("updates the index, so a search finds the new entry", async () => {
+    const vault = await exampleVault();
+    expect((await ngz(["reindex"], { cwd: vault })).code).toBe(EXIT.ok);
+    const { file } = await addOne(vault, "!n zanzibar shipment");
+    const index = VaultIndex.open(vault);
+    try {
+      expect(index.search("zanzibar").map((h) => h.path)).toEqual([file.path]);
+    } finally {
+      index.close();
+    }
+  });
+
+  it("builds the index when there is none yet", async () => {
+    const vault = await exampleVault();
+    await addOne(vault, "!n first ever");
+    const index = VaultIndex.open(vault);
+    try {
+      expect(index.fresh).toBe(false);
+      expect(index.search("first").length).toBe(1);
+    } finally {
+      index.close();
+    }
+  });
+
+  it("writes nothing when ngz.yaml is newer than this build", async () => {
+    const vault = await exampleVault();
+    await writeFile(join(vault, "ngz.yaml"), "format: 2\n");
+    const before = await entryFiles(vault);
+    const ran = await ngz(["add", "!n hello"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.failed);
+    expect(ran.err).toContain("nothing was saved");
+    expect(await entryFiles(vault)).toEqual(before);
+  });
+
+  it("writes nothing when types.yaml is broken", async () => {
+    const vault = await exampleVault();
+    await writeFile(join(vault, "types.yaml"), "- {key: [\n");
+    const before = await entryFiles(vault);
+    expect((await ngz(["add", "!n hello"], { cwd: vault })).code).toBe(EXIT.failed);
+    expect(await entryFiles(vault)).toEqual(before);
+  });
+
+  it("saves the entry when people.yaml is broken, warns, and leaves the file alone", async () => {
+    const vault = await exampleVault();
+    await writeFile(join(vault, "people.yaml"), "- {handle: [\n");
+    const { ran, file } = await addOne(vault, "!n call @sara");
+    expect(file.data.people).toEqual(["sara"]);
+    expect(ran.code).toBe(EXIT.failed);
+    expect(ran.err).toContain("people.yaml was not updated");
+    expect(await readFile(join(vault, "people.yaml"), "utf8")).toBe("- {handle: [\n");
+  });
+
+  it("refuses empty text", async () => {
+    const vault = await exampleVault();
+    expect((await ngz(["add", "  "], { cwd: vault })).code).toBe(EXIT.usage);
+  });
+});
+
+describe("ngz reindex", () => {
+  it("rebuilds the index and prints what it found", async () => {
+    const vault = await exampleVault();
+    await mkdir(join(vault, ".ngz"), { recursive: true });
+    await writeFile(join(vault, ".ngz", "index.sqlite"), "not a database");
+    const ran = await ngz(["reindex"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.ok);
+    expect(ran.out).toMatch(/^Indexed \d+ entries and 2 projects in \d+ ms/);
+  });
+
+  it("takes no arguments", async () => {
+    const vault = await exampleVault();
+    expect((await ngz(["reindex", "now"], { cwd: vault })).code).toBe(EXIT.usage);
+  });
+});

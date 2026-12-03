@@ -37,6 +37,20 @@ export interface VaultScan {
   problems: Problem[];
 }
 
+/** Reads every project file: the usable ones by path, and a Problem for each one that is not. */
+export async function readProjects(
+  vault: string,
+): Promise<{ projects: MarkdownFile<ProjectFrontmatter>[]; problems: Problem[] }> {
+  const problems: Problem[] = [];
+  const projects: MarkdownFile<ProjectFrontmatter>[] = [];
+  const paths = await listMarkdown(vault, "projects");
+  for (const result of await mapLimit(paths, (p) => readProject(vault, p))) {
+    if (result.ok) projects.push(result.file);
+    else problems.push(result.problem);
+  }
+  return { projects, problems };
+}
+
 /** Reads every vault file and runs the checks across files (ADR-0004). */
 export async function scanVault(vault: string): Promise<VaultScan> {
   const problems: Problem[] = [];
