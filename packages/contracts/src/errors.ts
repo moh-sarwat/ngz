@@ -20,6 +20,10 @@ export const NgzErrorCode = z.enum([
   "VAULT_DATA_INVALID",
   /** An edit was refused: the file on disk does not parse, and NGZ never rewrites such a file. */
   "VAULT_FILE_INVALID",
+  /** The file to act on does not exist. */
+  "VAULT_FILE_NOT_FOUND",
+  /** Only entry and project files can be moved to the trash. */
+  "VAULT_NOT_TRASHABLE",
 ]);
 export type NgzErrorCode = z.infer<typeof NgzErrorCode>;
 
@@ -46,8 +50,38 @@ export const ProblemCode = z.enum([
   "SCHEMA_INVALID",
   /** The file (`v`) or vault (`format`) is newer than this build understands. */
   "VERSION_TOO_NEW",
+  // Checks across files (ADR-0004). The file is still used; the Problem flags it (ADR-0007).
+  /** An entry's `type` is neither in types.yaml nor a system type. */
+  "TYPE_UNKNOWN",
+  /** An entry's `project` has no file at projects/<slug>.md. */
+  "PROJECT_MISSING",
+  /** A handle in `people` or `owner` is not in people.yaml. */
+  "PERSON_UNKNOWN",
+  /** An entry has `owner` or `due`, but its type's `fields` do not allow it. */
+  "FIELD_NOT_ALLOWED",
+  /** A project's `slug` differs from its file name. */
+  "SLUG_MISMATCH",
+  /** Two or more entry files share one `id` (e.g. a sync tool's conflict copy). */
+  "DUPLICATE_ID",
 ]);
 export type ProblemCode = z.infer<typeof ProblemCode>;
+
+/** Codes for a file NGZ cannot use at all: it is left out, and never rewritten. */
+export const UNUSABLE_FILE_PROBLEMS: readonly ProblemCode[] = [
+  "FILE_MISSING",
+  "FRONTMATTER_MISSING",
+  "YAML_INVALID",
+  "SCHEMA_INVALID",
+  "VERSION_TOO_NEW",
+];
+
+/**
+ * True when the Problem means the file could not be used. Otherwise the file was read and
+ * is shown and editable as normal, and the Problem only flags it for fixing (ADR-0007).
+ */
+export function isUnusableFile(problem: Pick<Problem, "code">): boolean {
+  return UNUSABLE_FILE_PROBLEMS.includes(problem.code);
+}
 
 /** One file NGZ could not use, with the reason. NGZ never rewrites such a file. */
 export const Problem = z.object({
