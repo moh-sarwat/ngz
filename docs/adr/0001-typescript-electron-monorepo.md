@@ -45,6 +45,8 @@ day. Later tasks add the rest of the approved stack as they first use it, and re
 | zod | 4.6.7 | `@ngz/contracts` `dependencies` (M0.2) |
 | yaml (eemeli) | 2.9.1 | `@ngz/contracts` `devDependencies`, tests only (M0.2) |
 | fast-check | 4.11.0 | `@ngz/core` `devDependencies` (M0.3b) |
+| better-sqlite3 | 13.2.0 (SQLite 3.54.1, prebuilt N-API binaries for all 3 OSs) | `@ngz/core` `dependencies` (M0.4) |
+| @types/better-sqlite3 | 9.6.0 | `@ngz/core` `devDependencies`, types only (M0.4) |
 | @types/node | 24.19.4 | root `devDependencies` (approved by Mohamed in M0.1) |
 | actions/checkout | v7.0.1 (`3d3c42e5aac5ba805825da76410c181273ba90b1`) | `.github/workflows/ci.yml` |
 | pnpm/action-setup | v6.1.1 (`9bbca1e9dc2902adb87e8780fe5c98796985a62d`) | `.github/workflows/ci.yml` |
