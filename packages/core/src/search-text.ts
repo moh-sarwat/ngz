@@ -36,6 +36,11 @@ const WORD = /[\p{L}\p{N}\p{M}]+/gu;
  */
 const ARTICLE = /^(?:[وفبك]?ال|لل)(?=[ء-ي]{2})/;
 
+/** A folded word without the Arabic article: "والدفع" → "دفع". Other words are unchanged. */
+export function stripArticle(foldedWord: string): string {
+  return foldedWord.replace(ARTICLE, "");
+}
+
 /**
  * The text to store in the index for `text`: folded, plus each Arabic word that starts with
  * the article again without it. Searching "دفع" then finds "الدفع" and "والدفع" (ADR-0008).
@@ -44,7 +49,7 @@ export function indexText(text: string): string {
   const folded = foldForSearch(text);
   const extra = new Set<string>();
   for (const word of folded.match(WORD) ?? []) {
-    const bare = word.replace(ARTICLE, "");
+    const bare = stripArticle(word);
     if (bare !== word) extra.add(bare);
   }
   return extra.size === 0 ? folded : `${folded}\n${[...extra].join(" ")}`;
