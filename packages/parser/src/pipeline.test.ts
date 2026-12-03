@@ -136,6 +136,43 @@ describe("due dates and owners follow the type", () => {
     expect(r.sources.due).toBe("tokens");
   });
 
+  it("a typed due: on a type without due stays in the text (ADR-0016)", () => {
+    const r = parse("!u kickoff done due:fri, next up review");
+    expect(r.type).toBe("update");
+    expect(r.due).toBeUndefined();
+    expect(r.sources.due).toBeUndefined();
+    expect(r.text).toBe("kickoff done due:fri, next up review");
+    expect(r.tokens.find((t) => t.kind === "due")).toMatchObject({ used: false });
+    expect(r.tokens.find((t) => t.kind === "type")).toMatchObject({ used: true });
+  });
+
+  it("a typed due: with no type stays in the text", () => {
+    const r = parse("#atlas call the vendor due:mon");
+    expect(r).toMatchObject({ project: "atlas", text: "call the vendor due:mon" });
+    expect(r.due).toBeUndefined();
+  });
+
+  it("a typed due: counts on a type found by keyword", () => {
+    const r = parse("waiting for @omar to sign due:mon");
+    expect(r).toMatchObject({
+      type: "waiting",
+      due: "2026-12-07",
+      text: "waiting for @omar to sign",
+    });
+    expect(r.sources.due).toBe("tokens");
+  });
+
+  it("rule places match the text once due: stays in it", () => {
+    const r = parse("due:mon decided on atlas");
+    expect(r.type).toBe("decision");
+    for (const m of r.rules) {
+      expect(r.text.slice(m.start, m.end).toLowerCase()).toContain(
+        m.kind === "type" ? "decided" : "atlas",
+      );
+    }
+    expect(r.text).toBe("due:mon decided on atlas");
+  });
+
   it("no owner on a type without one", () => {
     expect(parse("!d @sara agreed").owner).toBeUndefined();
   });
@@ -216,7 +253,11 @@ describe("properties", () => {
         if (t.when) {
           expect(r.when).toEqual({ date: t.when === "^28/11" ? "2026-11-28" : "2026-11-30" });
         }
-        if (t.due) expect(r.due).toBe("2026-12-07");
+        // A typed due: counts only on a type with a due date; otherwise it stays in the text.
+        const hasDue = r.type === "action" || r.type === "waiting";
+        if (t.due) expect(r.due).toBe(hasDue ? "2026-12-07" : undefined);
+        if (t.due && !hasDue) expect(r.text).toContain("due:mon");
+        if (r.due !== undefined) expect(hasDue).toBe(true);
         for (const key of ["project", "type", "when", "due"] as const) {
           if (r[key] === undefined) expect(r.sources[key]).toBeUndefined();
         }

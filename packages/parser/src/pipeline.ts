@@ -3,7 +3,7 @@
 // stage (M3) slots in after the rules and fills only what is left; this file needs no AI.
 import type { LocalDate } from "./dates.js";
 import { createRules, type RuleContext, type RuleMatch } from "./rules.js";
-import { createTokenizer, type Token, type TokenContext } from "./tokens.js";
+import { createTokenizer, removeUsed, type Token, type TokenContext } from "./tokens.js";
 
 /** What the parser needs to know about the vault: types.yaml, projects, people, ngz.yaml. */
 export interface ParseContext extends TokenContext, RuleContext {
@@ -34,7 +34,7 @@ export interface ParseResult {
   owner?: string;
   tags: string[];
   when?: LocalDate;
-  /** `YYYY-MM-DD`. From the rules only on types with a `due` field. */
+  /** `YYYY-MM-DD`. Typed or found, only on types with a `due` field (ADR-0016). */
   due?: string;
   /** Which stage set each field. Fields still empty are left to the model, or to the user. */
   sources: Partial<Record<"project" | "type" | "when" | "due", FieldSource>>;
@@ -52,10 +52,24 @@ export function createParser(context: ParseContext): (input: string, now?: Date)
 
   return (input, now = new Date()) => {
     const typed = tokenize(input, now);
-    const found = runRules(typed.text, now);
+    let found = runRules(typed.text, now);
+    const foundType = found.type;
+    const type = typed.type ?? foundType;
+    const allowed = type === undefined ? undefined : fields.get(type);
+    let { text, tokens } = typed;
+    let typedDue = typed.due;
+    if (typedDue !== undefined && !allowed?.has("due")) {
+      // A typed `due:` on a type without a due date, or with no type yet, is not used: it
+      // stays in the text, so the saved entry stays valid (ADR-0016). The rules run again
+      // so their places match the new text; the type stays the one found the first time.
+      tokens = tokens.map((t) => (t.kind === "due" && t.used ? { ...t, used: false } : t));
+      text = removeUsed(input, tokens);
+      typedDue = undefined;
+      found = runRules(text, now);
+    }
     const result: ParseResult = {
-      text: typed.text,
-      tokens: typed.tokens,
+      text,
+      tokens,
       rules: found.matches,
       people: typed.people,
       tags: typed.tags,
@@ -78,11 +92,10 @@ export function createParser(context: ParseContext): (input: string, now?: Date)
     if (result.project === undefined && found.suggestion !== undefined) {
       result.suggestion = found.suggestion;
     }
-    set("type", typed.type, found.type);
+    set("type", typed.type, foundType);
     set("when", typed.when, found.when);
-    const allowed = result.type === undefined ? undefined : fields.get(result.type);
-    // A date after "by" is a deadline only on a type that has one; a typed `due:` always counts.
-    set("due", typed.due, allowed?.has("due") ? found.due : undefined);
+    // A due date, typed or after "by", is set only on a type that has one.
+    set("due", typedDue, allowed?.has("due") ? found.due : undefined);
     const first = typed.people[0];
     if (allowed?.has("owner") && first !== undefined) result.owner = first;
     return result;

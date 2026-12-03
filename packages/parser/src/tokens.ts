@@ -252,7 +252,7 @@ function tokenize(text: string, r: Resolvers): TokenResult {
  * takes the spaces after it, or, before the end of a line or closing punctuation, the spaces
  * before it, so no double space or "word ." is left.
  */
-function removeUsed(text: string, tokens: readonly Token[]): string {
+export function removeUsed(text: string, tokens: readonly Token[]): string {
   let out = "";
   let from = 0;
   for (const t of tokens) {

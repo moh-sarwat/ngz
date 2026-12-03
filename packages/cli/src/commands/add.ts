@@ -62,7 +62,10 @@ export async function add(args: string[], vault: string, io: Io): Promise<ExitCo
   const saved = await createEntry(vault, entry, `${result.text}\n`);
   io.out(`Saved ${summary(saved.data, result)}`);
   io.out(`  ${saved.path}`);
-  for (const line of notes(result)) io.out(line);
+  const dueTypes = types.file.data
+    .filter((t) => t.fields?.includes("due"))
+    .map((t) => `!${t.letter} (${t.key})`);
+  for (const line of notes(result, dueTypes)) io.out(line);
 
   let ok = true;
   const known = new Set(people.ok ? people.file.data.map((p) => p.handle) : []);
@@ -105,7 +108,7 @@ function summary(entry: EntryFrontmatter, result: ParseResult): string {
 }
 
 /** What the user may want to fix: names not known, a near miss, a type left to the default. */
-function notes(result: ParseResult): string[] {
+function notes(result: ParseResult, dueTypes: readonly string[]): string[] {
   const lines: string[] = [];
   for (const token of result.tokens) {
     if (token.used) continue;
@@ -115,6 +118,8 @@ function notes(result: ParseResult): string[] {
       lines.push(`  ${token.raw} names no type; it stays in the text`);
     } else if ((token.kind === "when" || token.kind === "due") && token.date === undefined) {
       lines.push(`  ${token.raw} is not a date I can read; it stays in the text`);
+    } else if (token.kind === "due") {
+      lines.push(`  ${token.raw} stays in the text: ${dueReason(result, dueTypes)}`);
     }
   }
   if (result.suggestion !== undefined) {
@@ -124,6 +129,17 @@ function notes(result: ParseResult): string[] {
     lines.push(`  No type given; saved as ${FALLBACK_TYPE}. Add !x next time to choose one.`);
   }
   return lines;
+}
+
+/**
+ * Why a readable `due:` was not used: a second one, or a type without a due date (ADR-0016),
+ * e.g. `update has no due date, use !a (action) or !w (waiting)`.
+ */
+function dueReason(result: ParseResult, dueTypes: readonly string[]): string {
+  if (result.due !== undefined) return "only the first due date counts";
+  const lead = result.type === undefined ? "no type given" : `${result.type} has no due date`;
+  if (dueTypes.length === 0) return `${lead}, and no type in types.yaml has one`;
+  return `${lead}, use ${dueTypes.join(" or ")}`;
 }
 
 function cannotAdd(problem: Problem): NgzError {

@@ -193,6 +193,18 @@ describe("ngz add", () => {
     expect(file.data).toMatchObject({ type: "action", owner: "omar", due: "2026-12-12" });
   });
 
+  it.each([
+    ["!u kickoff done due:fri", "update has no due date"],
+    ["kickoff done due:fri", "no type given"],
+  ])("keeps due: in the text of %s, says why, and doctor finds nothing", async (line, why) => {
+    const vault = await exampleVault();
+    const { ran, file } = await addOne(vault, line);
+    expect(file.data.due).toBeUndefined();
+    expect(file.body).toBe("kickoff done due:fri\n");
+    expect(ran.out).toContain(`due:fri stays in the text: ${why}, use !a (action) or !w (waiting)`);
+    expect((await ngz(["doctor"], { cwd: vault })).code).toBe(EXIT.ok);
+  });
+
   it("adds a new @person to people.yaml", async () => {
     const vault = await exampleVault();
     const { ran, file } = await addOne(vault, "!n lunch with @lina");
