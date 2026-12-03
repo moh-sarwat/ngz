@@ -75,7 +75,7 @@ describe("moveToTrash", () => {
     expect(await read(".trash/projects/atlas~2.md")).toBe("b");
   });
 
-  it("handles Arabic file names and either separator", async () => {
+  it("handles Arabic file names", async () => {
     await write("entries/2026/12/ملاحظة.md", "نص");
     const result = await moveToTrash(vault, "entries\\2026\\12\\ملاحظة.md");
     expect(result.to).toBe(".trash/entries/2026/12/ملاحظة.md");
