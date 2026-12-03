@@ -241,7 +241,18 @@ importers:
 
   packages/eval: {}
 
-  packages/parser: {}
+  packages/parser:
+    dependencies:
+      '@ngz/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@ngz/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
 
   packages/ui: {}
 
