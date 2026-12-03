@@ -12,7 +12,7 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
 | **M4 Meetings & briefs** | MoM mode, paste-and-split, briefs, Markdown/HTML/PDF export, present mode | A real week of meeting notes and a weekly brief, end to end |
 | **M5 Public 0.1** | Installers, README/docs, contribution setup, first release | A newcomer installs and logs a first entry in ≤ 5 min from the README |
 
-## M0 — Foundations (current)
+## M0 — Foundations (passed 2026-12-03)
 
 - [x] **M0.1 Scaffold.** pnpm workspaces with the packages in CLAUDE.md (empty where not yet
       needed), TypeScript strict base config, Biome, Vitest, Changesets. GitHub Actions matrix
@@ -62,10 +62,11 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
   - [x] **M0.7c Projects.** `ngz project add`, `ngz project rename` (rewrites entries after a
         backup list in `.ngz/`). The old slug stays as an alias; an unparsable entry that may
         name the project stops the rename; running it again finishes one that stopped.
-- [ ] **M0 gate review** with Mohamed: demo with the commands, CI links, perf numbers.
+- [x] **M0 gate review** with Mohamed: demo with the commands, CI links, perf numbers.
+      Passed 2026-12-03. 10k reindex 2.3–3.2 s in CI (limit 15 s); CI green on all 3 OSs.
   - [x] **Gate fix: `due:` on a type without one.** The demo saved `due` on an update,
         which `ngz doctor` then flagged. Now it stays in the text with a hint (ADR-0016).
 
-## M1–M5
+## M1–M5 (M1 next)
 
 Broken down at the start of each milestone, in plan mode, from `docs/SPEC.md`.
