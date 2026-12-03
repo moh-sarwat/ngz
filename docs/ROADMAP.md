@@ -53,6 +53,13 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
         dates in the sentence, merge (typed beats rules); timing ≤ 20 ms.
 - [ ] **M0.7 CLI.** `ngz init`, `ngz add "<text>"`, `ngz ls [--project] [--open]`,
       `ngz project add|rename`, `ngz reindex`, `ngz doctor` (prints Problems).
+      Split into three PRs; the command follows ADR-0013.
+  - [x] **M0.7a Command, init, add, reindex.** Vite-bundled `ngz` (`pnpm ngz`), vault found
+        by `--vault`, `$NGZ_VAULT` or walking up; `add` saves first, then new people and
+        the index; a line with no type is a `note`.
+  - [ ] **M0.7b ls and doctor.** `ngz ls [--project] [--open]`, `ngz doctor` (prints Problems).
+  - [ ] **M0.7c Projects.** `ngz project add`, `ngz project rename` (rewrites entries after a
+        backup list in `.ngz/`).
 - [ ] **M0 gate review** with Mohamed: demo with the commands, CI links, perf numbers.
 
 ## M1–M5

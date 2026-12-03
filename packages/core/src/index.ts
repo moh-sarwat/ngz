@@ -1,6 +1,8 @@
 // @ngz/core: Vault read/write, SQLite index, queries, derived state and migrations.
 export * from "./derived-state.js";
 export * from "./frontmatter.js";
+export * from "./init.js";
+export * from "./people.js";
 export * from "./read.js";
 export * from "./scan.js";
 export * from "./search-text.js";

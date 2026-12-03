@@ -48,6 +48,8 @@ day. Later tasks add the rest of the approved stack as they first use it, and re
 | better-sqlite3 | 13.2.0 (SQLite 3.54.1, prebuilt N-API binaries for all 3 OSs) | `@ngz/core` `dependencies` (M0.4) |
 | @types/better-sqlite3 | 9.6.0 | `@ngz/core` `devDependencies`, types only (M0.4) |
 | chrono-node | 2.10.3 (no dependencies of its own) | `@ngz/parser` `dependencies` (M0.6b) |
+| ulid | 3.0.2 (no dependencies of its own) | `@ngz/cli` `dependencies` (M0.7a) |
+| Vite | 8.4.1 | `@ngz/cli` `devDependencies`, bundles the CLI (M0.7a, ADR-0013) |
 | @types/node | 24.19.4 | root `devDependencies` (approved by Mohamed in M0.1) |
 | actions/checkout | v7.0.1 (`3d3c42e5aac5ba805825da76410c181273ba90b1`) | `.github/workflows/ci.yml` |
 | pnpm/action-setup | v6.1.1 (`9bbca1e9dc2902adb87e8780fe5c98796985a62d`) | `.github/workflows/ci.yml` |
@@ -60,8 +62,8 @@ Notes on these choices:
 - **TypeScript 7** is the native compiler. It has no JavaScript compiler API. If a later tool
   needs that API, add TypeScript 6.0.3 next to it for that tool only.
 - **Source-only packages.** Workspace packages export `./src/index.ts` directly. `tsc -b` only
-  type-checks, writing to git-ignored `dist/`. A real build step arrives with electron-vite
-  in M1.
+  type-checks, writing to git-ignored `dist/`. The CLI is bundled by Vite (ADR-0013); the app's
+  build step arrives with electron-vite in M1.
 - **GitHub Actions are pinned by commit SHA**, so a moved tag can't change what runs in CI.
 - **Biome covers code and config only** (TypeScript, JSON). Markdown, YAML and
   `examples/vault/` are left as written: docs are authored prose, and vault files are
