@@ -6,6 +6,7 @@ import { add } from "./commands/add.js";
 import { doctor } from "./commands/doctor.js";
 import { init } from "./commands/init.js";
 import { ls } from "./commands/ls.js";
+import { project } from "./commands/project.js";
 import { reindex } from "./commands/reindex.js";
 import { findVault } from "./find-vault.js";
 import { EXIT, type ExitCode, type Io, UsageError } from "./io.js";
@@ -21,6 +22,12 @@ Usage:
   ngz doctor            Check every vault file and list its Problems
                         (exits 1 when there are any)
   ngz reindex           Rebuild the search index in .ngz/
+  ngz project add <slug> ['<name>']
+                        Add a project, e.g. ngz project add atlas 'Atlas launch'
+    --alias <name>      Another name for it, any script (repeat for more)
+  ngz project rename <old> <new>
+                        Change a project's slug in its file and every entry;
+                        the old slug stays as an alias
 
 Options:
   --vault <folder>      The vault to use. Default: $NGZ_VAULT, else the nearest folder,
@@ -40,6 +47,7 @@ export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
         help: { type: "boolean", short: "h" },
         project: { type: "string" },
         open: { type: "boolean" },
+        alias: { type: "string", multiple: true },
       },
       allowPositionals: true,
     });
@@ -50,6 +58,9 @@ export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     }
     if (command !== "ls" && (values.project !== undefined || values.open !== undefined)) {
       throw new UsageError(`--project and --open go with ngz ls`);
+    }
+    if (command !== "project" && values.alias !== undefined) {
+      throw new UsageError(`--alias goes with ngz project add`);
     }
     switch (command) {
       case undefined:
@@ -70,6 +81,13 @@ export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
         return await doctor(args, await findVault(values.vault, io), io);
       case "reindex":
         return await reindex(args, await findVault(values.vault, io), io);
+      case "project":
+        return await project(
+          args,
+          { aliases: values.alias ?? [] },
+          await findVault(values.vault, io),
+          io,
+        );
       default:
         throw new UsageError(`unknown command "${command}"`);
     }

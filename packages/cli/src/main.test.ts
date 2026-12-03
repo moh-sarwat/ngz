@@ -377,3 +377,89 @@ describe("ngz doctor", () => {
     expect((await ngz(["doctor", "now"], { cwd: vault })).code).toBe(EXIT.usage);
   });
 });
+
+describe("ngz project add", () => {
+  it("adds a project with a name and aliases in any script, and #name then finds it", async () => {
+    const vault = await exampleVault();
+    const ran = await ngz(
+      ["project", "add", "kite", "Kite", "launch", "--alias", "طائرة", "--alias", "kites"],
+      { cwd: vault },
+    );
+    expect(ran.code).toBe(EXIT.ok);
+    expect(ran.out).toContain("Added project kite: Kite launch");
+    expect(await readFile(join(vault, "projects", "kite.md"), "utf8")).toBe(
+      "---\nv: 1\nslug: kite\nname: Kite launch\naliases: [طائرة, kites]\n---\n",
+    );
+    const { file } = await addOne(vault, "#طائرة !d fly on Friday");
+    expect(file.data.project).toBe("kite");
+    expect((await ngz(["ls", "--project", "kites"], { cwd: vault })).out).toContain(
+      "fly on Friday",
+    );
+  });
+
+  it("uses the slug as the name when none is given, and notes a name another project has", async () => {
+    const vault = await exampleVault();
+    const ran = await ngz(["project", "add", "#checkout"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.ok);
+    expect(await readFile(join(vault, "projects", "checkout.md"), "utf8")).toContain(
+      "name: checkout\n",
+    );
+    expect(ran.out).toContain(`note: "checkout" also names atlas`);
+  });
+
+  it("refuses a taken slug with exit 1, and a bad slug or missing arguments with exit 2", async () => {
+    const vault = await exampleVault();
+    const taken = await ngz(["project", "add", "atlas"], { cwd: vault });
+    expect(taken.code).toBe(EXIT.failed);
+    expect(taken.err).toContain("VAULT_FILE_EXISTS");
+    expect((await ngz(["project", "add", "Kite"], { cwd: vault })).code).toBe(EXIT.usage);
+    expect((await ngz(["project", "add"], { cwd: vault })).code).toBe(EXIT.usage);
+    expect((await ngz(["project"], { cwd: vault })).code).toBe(EXIT.usage);
+    expect((await ngz(["project", "drop", "atlas"], { cwd: vault })).code).toBe(EXIT.usage);
+    expect((await ngz(["ls", "--alias", "x"], { cwd: vault })).code).toBe(EXIT.usage);
+    expect((await ngz(["project", "rename", "a", "b", "--alias", "x"], { cwd: vault })).code).toBe(
+      EXIT.usage,
+    );
+  });
+});
+
+describe("ngz project rename", () => {
+  it("renames the project in its file and every entry, and ls finds it by both slugs", async () => {
+    const vault = await exampleVault();
+    const before = await ngz(["ls", "--project", "atlas"], { cwd: vault });
+    const ran = await ngz(["project", "rename", "atlas", "orion"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.ok);
+    expect(ran.out).toContain("Renamed project atlas to orion");
+    expect(ran.out).toContain("6 entries changed");
+    expect(ran.out).toContain(".trash/projects/atlas.md");
+    expect(ran.out).toMatch(/\.ngz\/renames\/\d{8}T\d{6}_atlas_orion\.json/);
+
+    const after = await ngz(["ls", "--project", "orion"], { cwd: vault });
+    expect(after.out).toBe(before.out.replaceAll(" atlas ", " orion "));
+    expect((await ngz(["ls", "--project", "atlas"], { cwd: vault })).out).toBe(after.out);
+    expect((await ngz(["doctor"], { cwd: vault })).code).toBe(EXIT.ok);
+  });
+
+  it("refuses, changing nothing, when an entry that names the project does not parse", async () => {
+    const vault = await exampleVault();
+    await mkdir(join(vault, "entries", "2026", "10"), { recursive: true });
+    const broken = "entries/2026/10/broken.md";
+    await writeFile(join(vault, broken), "---\nproject: atlas\ntype: [x\n---\n");
+    const ran = await ngz(["project", "rename", "atlas", "orion"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.failed);
+    expect(ran.err).toContain(broken);
+    expect(ran.err).toContain("nothing was changed");
+    expect(await readFile(join(vault, "projects", "atlas.md"), "utf8")).toContain("slug: atlas");
+  });
+
+  it("needs exactly two slugs", async () => {
+    const vault = await exampleVault();
+    expect((await ngz(["project", "rename", "atlas"], { cwd: vault })).code).toBe(EXIT.usage);
+    expect((await ngz(["project", "rename", "atlas", "Or ion"], { cwd: vault })).code).toBe(
+      EXIT.usage,
+    );
+    const missing = await ngz(["project", "rename", "nope", "orion"], { cwd: vault });
+    expect(missing.code).toBe(EXIT.failed);
+    expect(missing.err).toContain(`there is no project "nope"`);
+  });
+});

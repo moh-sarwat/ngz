@@ -3,6 +3,7 @@ export * from "./derived-state.js";
 export * from "./frontmatter.js";
 export * from "./init.js";
 export * from "./people.js";
+export * from "./project-rename.js";
 export * from "./read.js";
 export * from "./scan.js";
 export * from "./search-text.js";

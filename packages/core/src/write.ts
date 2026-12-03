@@ -14,7 +14,7 @@ import { Document, isCollection, isNode, isScalar, parseDocument } from "yaml";
 import type { z } from "zod";
 import { writeAtomic } from "./atomic-write.js";
 import { describeIssues, hashBytes, readText } from "./file-io.js";
-import { normaliseText, splitFrontmatter } from "./frontmatter.js";
+import { normaliseText, type SplitMarkdown, splitFrontmatter } from "./frontmatter.js";
 import type { MarkdownFile } from "./read.js";
 import { resolveInVault } from "./vault-path.js";
 
@@ -114,6 +114,41 @@ export function updateProject(
   return updateMarkdown(vault, PROJECT, file, change);
 }
 
+/**
+ * Writes a copy of a project read earlier at `projects/<slug>.md`, with the new slug and
+ * `change` applied; key order, unknown keys, comments and the body are kept. The old file is
+ * left in place for the caller to trash (`ngz project rename`, ADR-0015). If the new file
+ * already holds exactly this text (a rename run again after a crash), it is left as it is.
+ * Throws `VAULT_FILE_CHANGED` if the old file changed since it was read, and
+ * `VAULT_FILE_EXISTS` if the new path holds anything else.
+ */
+export async function copyProjectAs(
+  vault: string,
+  file: ReadStamp,
+  slug: string,
+  change: FileChange<ProjectFrontmatter> = {},
+): Promise<MarkdownFile<ProjectFrontmatter>> {
+  const { doc, split } = await readForEdit(vault, PROJECT, file);
+  const source = resolveInVault(vault, file.path);
+  const target = resolveInVault(vault, `projects/${slug}.md`);
+  const old = doc.get("slug", true);
+  // Set in place, so the slug keeps its quoting style and comments.
+  if (isScalar(old)) old.value = slug;
+  else doc.set("slug", slug);
+  applyChanges(doc, PROJECT, { ...(change.set ?? {}), slug }, source.rel);
+  check(PROJECT.schema, doc.toJS(), target.rel);
+  const body = change.body === undefined ? split.body : normaliseText(change.body);
+  const text = render(doc, body);
+  const saved = verifyReadsBack(text, PROJECT, target.rel, body);
+  const hash = hashBytes(Buffer.from(text, "utf8"));
+  const existing = await readText(target.abs, target.rel);
+  if (existing !== null && existing.hash === hash) {
+    return { path: target.rel, data: saved, body, hash };
+  }
+  await writeAtomic(vault, target, text, "create");
+  return { path: target.rel, data: saved, body, hash };
+}
+
 function check<S extends z.ZodType>(schema: S, value: unknown, label: string): z.infer<S> {
   const result = schema.safeParse(value);
   if (!result.success) {
@@ -172,6 +207,31 @@ async function updateMarkdown<S extends z.ZodType>(
   change: FileChange<z.infer<S>>,
 ): Promise<MarkdownFile<z.infer<S>>> {
   const target = resolveInVault(vault, file.path);
+  const { doc, split, current } = await readForEdit(vault, kind, file);
+  applyChanges(doc, kind, (change.set ?? {}) as Record<string, unknown>, target.rel);
+  const data = check(kind.schema, doc.toJS(), target.rel);
+  const body = change.body === undefined ? split.body : normaliseText(change.body);
+  const text = render(doc, body);
+  // Nothing to save: leave the file (and its bytes, for sync tools) alone.
+  if (text === normaliseText(current.text)) {
+    return { path: target.rel, data, body, hash: current.hash };
+  }
+  const saved = verifyReadsBack(text, kind, target.rel, body);
+  await writeAtomic(vault, target, text, "replace");
+  return { path: target.rel, data: saved, body, hash: hashBytes(Buffer.from(text, "utf8")) };
+}
+
+/** Reads a file to edit: refuses one that changed since `file` was read, or does not parse. */
+async function readForEdit<S extends z.ZodType>(
+  vault: string,
+  kind: FileKind<S>,
+  file: ReadStamp,
+): Promise<{
+  doc: Document;
+  split: SplitMarkdown;
+  current: { text: string; hash: string };
+}> {
+  const target = resolveInVault(vault, file.path);
   const current = await readText(target.abs, target.rel);
   if (current === null || current.hash !== file.hash) {
     throw new NgzError("VAULT_FILE_CHANGED", `${target.rel} changed on disk since it was read`);
@@ -187,18 +247,7 @@ async function updateMarkdown<S extends z.ZodType>(
       `${target.rel} breaks the format; it is not rewritten`,
     );
   }
-
-  applyChanges(doc, kind, (change.set ?? {}) as Record<string, unknown>, target.rel);
-  const data = check(kind.schema, doc.toJS(), target.rel);
-  const body = change.body === undefined ? split.body : normaliseText(change.body);
-  const text = render(doc, body);
-  // Nothing to save: leave the file (and its bytes, for sync tools) alone.
-  if (text === normaliseText(current.text)) {
-    return { path: target.rel, data, body, hash: current.hash };
-  }
-  const saved = verifyReadsBack(text, kind, target.rel, body);
-  await writeAtomic(vault, target, text, "replace");
-  return { path: target.rel, data: saved, body, hash: hashBytes(Buffer.from(text, "utf8")) };
+  return { doc, split, current };
 }
 
 /**
