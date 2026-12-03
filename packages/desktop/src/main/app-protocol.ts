@@ -38,7 +38,9 @@ export function resolveAppFile(root: string, url: string): string | undefined {
   } catch {
     return undefined;
   }
-  if (path.includes("\0")) return undefined;
+  // A backslash separates folders on Windows only; refuse it everywhere so a URL means the
+  // same file on every OS.
+  if (path.includes("\0") || path.includes("\\")) return undefined;
   if (path === "/" || path === "") path = "/index.html";
   const base = resolve(root);
   const file = resolve(base, `.${path}`);

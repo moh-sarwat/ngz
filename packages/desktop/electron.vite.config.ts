@@ -3,8 +3,34 @@
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "electron-vite";
+import type { Plugin } from "vite";
+import { contentSecurityPolicy } from "./src/main/security.js";
 
 const ui = resolve(import.meta.dirname, "../ui");
+
+/**
+ * Writes the CSP into the built index.html as well. The app scheme already sends it as a header;
+ * the <meta> copy keeps it in force if the page is ever loaded another way. Build only: the dev
+ * server gets its looser policy from the main process.
+ */
+function cspMeta(): Plugin {
+  // frame-ancestors has no effect in a <meta> tag and Chromium warns about it; the header has it.
+  const policy = contentSecurityPolicy()
+    .split("; ")
+    .filter((d) => !d.startsWith("frame-ancestors"))
+    .join("; ");
+  return {
+    name: "ngz-csp-meta",
+    apply: "build",
+    transformIndexHtml: () => [
+      {
+        tag: "meta",
+        attrs: { "http-equiv": "Content-Security-Policy", content: policy },
+        injectTo: "head-prepend",
+      },
+    ],
+  };
+}
 
 export default defineConfig({
   main: {
@@ -18,7 +44,7 @@ export default defineConfig({
   },
   renderer: {
     root: ui,
-    plugins: [react()],
+    plugins: [react(), cspMeta()],
     build: {
       outDir: resolve(import.meta.dirname, "out/renderer"),
       rollupOptions: { input: resolve(ui, "index.html") },

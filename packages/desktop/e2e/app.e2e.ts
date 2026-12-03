@@ -55,16 +55,31 @@ test("the page cannot reach Node", async () => {
   expect(globals).toEqual(["undefined", "undefined", "undefined", "undefined"]);
 });
 
-test("the CSP blocks eval and remote requests", async () => {
-  const win = await app.firstWindow();
-  const evalResult = await win.evaluate(() => {
-    try {
-      return String(new Function("return 'ran'")());
-    } catch (error) {
-      return error instanceof Error ? error.name : "threw";
-    }
+test("the app serves its pages with the CSP", async () => {
+  const csp = await app.evaluate(async ({ net }) => {
+    const response = await net.fetch("ngz-app://app/index.html");
+    return response.headers.get("content-security-policy");
   });
-  expect(evalResult).toBe("EvalError");
+  expect(csp).toContain("script-src 'self'");
+  expect(csp).not.toContain("unsafe");
+});
+
+test("the CSP blocks inline scripts and remote requests", async () => {
+  // Code sent by Playwright runs through DevTools, which the CSP does not cover, so the test
+  // adds an inline <script> to the page and checks the page refuses to run it.
+  type Doc = {
+    createElement(tag: string): { textContent: string };
+    head: { append(node: unknown): void };
+  };
+  const win = await app.firstWindow();
+  const inlineRan = await win.evaluate(() => {
+    const g = globalThis as unknown as { document: Doc; ngzInlineRan?: boolean };
+    const script = g.document.createElement("script");
+    script.textContent = "globalThis.ngzInlineRan = true";
+    g.document.head.append(script);
+    return g.ngzInlineRan === true;
+  });
+  expect(inlineRan).toBe(false);
   const fetchResult = await win.evaluate(() =>
     fetch("https://example.com/").then(
       () => "fetched",
