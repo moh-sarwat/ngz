@@ -63,6 +63,8 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
         backup list in `.ngz/`). The old slug stays as an alias; an unparsable entry that may
         name the project stops the rename; running it again finishes one that stopped.
 - [ ] **M0 gate review** with Mohamed: demo with the commands, CI links, perf numbers.
+  - [x] **Gate fix: `due:` on a type without one.** The demo saved `due` on an update,
+        which `ngz doctor` then flagged. Now it stays in the text with a hint (ADR-0016).
 
 ## M1–M5
 

@@ -34,7 +34,8 @@ without a token sets a field. M0.6 needs answers before it is coded.
    deadlines are ahead.
 6. **Dates in the sentence fill fields** (M0.6c, rules stage). "met Sara yesterday" sets
    `occurred`; "send report by Thursday" sets `due` on types with a `due` field. The words
-   stay in the text. A typed `^` or `due:` always wins.
+   stay in the text. A typed `^` or `due:` always wins. (Amended by ADR-0016: a typed `due:`
+   counts only on a type with a `due` field; otherwise it stays in the text.)
 
 ## Alternatives rejected
 
