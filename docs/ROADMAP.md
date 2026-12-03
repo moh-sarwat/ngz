@@ -41,15 +41,15 @@ starts with a plan-mode session that breaks it into tasks below; M0 is broken do
         10,000-entry reindex ≤ 15 s; incremental = full rebuild.
 - [x] **M0.5 Derived state.** Open loops, project status from `status` entries, Inbox.
       Read from the index; ADR-0009 covers a broken `types.yaml` and status ties.
-- [ ] **M0.6 Parser: tokens, rules, dates.** `#project` (slug or alias), `!x`/`!type`,
+- [x] **M0.6 Parser: tokens, rules, dates.** `#project` (slug or alias), `!x`/`!type`,
       `@handle`, `^when`, `due:`, `+tag`; English dates via chrono-node; Arabic day words and
       Eastern Arabic numerals; `date_order` from ngz.yaml. Table-driven tests, en + ar.
-      Split into three PRs; tokens and dates follow ADR-0010.
+      Split into three PRs; tokens and dates follow ADR-0010, rules ADR-0012.
   - [x] **M0.6a Tokens.** `#project`, `!type`, `@person`, `+tag`, `^when`, `due:` with their
         places in the text; names folded as in search; unused tokens stay in the text.
   - [x] **M0.6b Dates.** chrono-node for English, NGZ rules for Arabic day words and
         Eastern Arabic numerals, `date_order` and `week_start`; `^` reads past, `due:` ahead.
-  - [ ] **M0.6c Rules and pipeline.** Alias matching (exact, then fuzzy), type keywords,
+  - [x] **M0.6c Rules and pipeline.** Alias matching (exact, then fuzzy), type keywords,
         dates in the sentence, merge (typed beats rules); timing ≤ 20 ms.
 - [ ] **M0.7 CLI.** `ngz init`, `ngz add "<text>"`, `ngz ls [--project] [--open]`,
       `ngz project add|rename`, `ngz reindex`, `ngz doctor` (prints Problems).

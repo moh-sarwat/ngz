@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foldForSearch, ftsQuery, indexText } from "./search-text.js";
+import { foldForSearch, ftsQuery, indexText, stripArticle } from "./search-text.js";
 
 describe("foldForSearch", () => {
   it.each([
@@ -70,4 +70,16 @@ describe("ftsQuery", () => {
     expect(ftsQuery("  ?! ")).toBeNull();
     expect(ftsQuery("")).toBeNull();
   });
+});
+
+describe("stripArticle", () => {
+  it.each([
+    ["الدفع", "دفع"],
+    ["والدفع", "دفع"],
+    ["بالدفع", "دفع"],
+    ["للدفع", "دفع"],
+    ["الي", "الي"], // fewer than two letters after the article
+    ["دفع", "دفع"],
+    ["alpha", "alpha"],
+  ])("%s → %s", (word, expected) => expect(stripArticle(word)).toBe(expected));
 });
