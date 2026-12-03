@@ -50,6 +50,12 @@ day. Later tasks add the rest of the approved stack as they first use it, and re
 | chrono-node | 2.10.3 (no dependencies of its own) | `@ngz/parser` `dependencies` (M0.6b) |
 | ulid | 3.0.2 (no dependencies of its own) | `@ngz/cli` `dependencies` (M0.7a) |
 | Vite | 8.4.1 | `@ngz/cli` `devDependencies`, bundles the CLI (M0.7a, ADR-0013) |
+| Electron | 45.6.0 (Node 24.23.0) | `@ngz/desktop` `devDependencies` (M1.1) |
+| electron-vite | 6.0.0 | `@ngz/desktop` `devDependencies` (M1.1) |
+| @vitejs/plugin-react | 6.3.1 | `@ngz/desktop` `devDependencies` (M1.1, ADR-0017) |
+| Playwright (@playwright/test) | 1.65.2 | `@ngz/desktop` `devDependencies`, drives Electron only, no browsers downloaded (M1.1) |
+| React, react-dom | 19.3.1 | `@ngz/ui` `dependencies` (M1.1) |
+| @types/react, @types/react-dom | 19.3.3, 19.3.0 | `@ngz/ui` `devDependencies`, types only (M1.1, ADR-0017) |
 | @types/node | 24.19.4 | root `devDependencies` (approved by Mohamed in M0.1) |
 | actions/checkout | v7.0.1 (`3d3c42e5aac5ba805825da76410c181273ba90b1`) | `.github/workflows/ci.yml` |
 | pnpm/action-setup | v6.1.1 (`9bbca1e9dc2902adb87e8780fe5c98796985a62d`) | `.github/workflows/ci.yml` |
@@ -64,6 +70,10 @@ Notes on these choices:
 - **Source-only packages.** Workspace packages export `./src/index.ts` directly. `tsc -b` only
   type-checks, writing to git-ignored `dist/`. The CLI is bundled by Vite (ADR-0013); the app's
   build step arrives with electron-vite in M1.
+- **Electron 45.6.0, not 45.6.1.** 45.6.1 came out on 2026-12-03, inside pnpm's minimum
+  release age, so the policy refused it; no exception was added. Its install script (the
+  binary download) is the only one allowed, in `allowBuilds` in `pnpm-workspace.yaml`.
+  better-sqlite3 ships N-API binaries, so it loads in Electron without a rebuild.
 - **GitHub Actions are pinned by commit SHA**, so a moved tag can't change what runs in CI.
 - **Biome covers code and config only** (TypeScript, JSON). Markdown, YAML and
   `examples/vault/` are left as written: docs are authored prose, and vault files are

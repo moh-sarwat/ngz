@@ -73,7 +73,7 @@ Broken down 2026-12-03; decisions in ADR-0017. Not in M1: ghost chips, Review qu
 status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4); installers
 (M5). `Tab` and `Ctrl+Enter` are registered but act as a plain save until the AI exists.
 
-- [ ] **M1.1 Electron shell.** electron-vite in `desktop`, React 19 + Vite in `ui`; hardened
+- [x] **M1.1 Electron shell.** electron-vite in `desktop`, React 19 + Vite in `ui`; hardened
       window (context isolation, no Node integration, sandbox, strict CSP, no remote
       content); better-sqlite3 loads inside Electron on all 3 OSs; `pnpm dev`. CI builds the
       app and launches it once with Playwright. ADR-0001 gets the pinned versions.
