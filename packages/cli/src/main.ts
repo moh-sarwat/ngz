@@ -3,7 +3,9 @@
 import { parseArgs } from "node:util";
 import { NgzError } from "@ngz/contracts";
 import { add } from "./commands/add.js";
+import { doctor } from "./commands/doctor.js";
 import { init } from "./commands/init.js";
+import { ls } from "./commands/ls.js";
 import { reindex } from "./commands/reindex.js";
 import { findVault } from "./find-vault.js";
 import { EXIT, type ExitCode, type Io, UsageError } from "./io.js";
@@ -13,6 +15,11 @@ export const USAGE = `ngz: a project log in plain Markdown files
 Usage:
   ngz init [folder]     Make a folder a vault (default: this folder)
   ngz add '<text>'      Log one line, e.g. ngz add '#atlas !b legal wants a review @sara'
+  ngz ls                List every entry, newest first
+    --project <name>    Only this project's entries (slug or alias)
+    --open              Only open loops, oldest first
+  ngz doctor            Check every vault file and list its Problems
+                        (exits 1 when there are any)
   ngz reindex           Rebuild the search index in .ngz/
 
 Options:
@@ -31,6 +38,8 @@ export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
       options: {
         vault: { type: "string" },
         help: { type: "boolean", short: "h" },
+        project: { type: "string" },
+        open: { type: "boolean" },
       },
       allowPositionals: true,
     });
@@ -38,6 +47,9 @@ export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     if (values.help === true || command === "help") {
       io.out(USAGE);
       return EXIT.ok;
+    }
+    if (command !== "ls" && (values.project !== undefined || values.open !== undefined)) {
+      throw new UsageError(`--project and --open go with ngz ls`);
     }
     switch (command) {
       case undefined:
@@ -47,6 +59,15 @@ export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
         return await init(args, values.vault, io);
       case "add":
         return await add(args, await findVault(values.vault, io), io);
+      case "ls":
+        return await ls(
+          args,
+          { project: values.project, open: values.open },
+          await findVault(values.vault, io),
+          io,
+        );
+      case "doctor":
+        return await doctor(args, await findVault(values.vault, io), io);
       case "reindex":
         return await reindex(args, await findVault(values.vault, io), io);
       default:

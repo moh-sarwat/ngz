@@ -7,7 +7,11 @@
 // and their rows replaced, then the small YAML files are read again and the checks across
 // files rerun over what the index holds. So an update leaves the index exactly as a full
 // reindex would.
+//
+// The index also keeps each file's modified time and size as it read them, so refresh() can
+// find files changed outside NGZ (a hand edit, a sync, a git pull) by looking, not reading.
 import { mkdirSync, rmSync } from "node:fs";
+import { stat } from "node:fs/promises";
 import {
   DEFAULT_TYPES,
   type EntryFrontmatter,
@@ -23,7 +27,9 @@ import {
 import Database from "better-sqlite3";
 import { z } from "zod";
 import {
+  type EntriesQuery,
   type OpenLoopsQuery,
+  queryEntries,
   queryInbox,
   queryOpenLoops,
   queryProjectStates,
@@ -44,7 +50,7 @@ import { compare, listMarkdown, mapLimit, markdownKind } from "./vault-files.js"
 import { resolveInVault } from "./vault-path.js";
 
 /** Bump when the schema changes: an index with another version is rebuilt from the vault. */
-export const INDEX_SCHEMA_VERSION = 3;
+export const INDEX_SCHEMA_VERSION = 4;
 
 const SCHEMA = `
 CREATE TABLE entries (
@@ -93,6 +99,13 @@ CREATE INDEX problems_path ON problems (path);
 -- Entry types that stay open until resolved: from types.yaml, or the built-in list while
 -- types.yaml is unusable (ADR-0009). Rewritten on every change, like the checks.
 CREATE TABLE loop_types (key TEXT PRIMARY KEY) STRICT;
+-- Every entry, project and vault YAML file read, with its modified time and size as seen
+-- just before it was read. A file absent from disk has no row.
+CREATE TABLE files (
+  path TEXT PRIMARY KEY,
+  mtime_ms REAL NOT NULL,
+  size INTEGER NOT NULL
+) STRICT;
 CREATE VIRTUAL TABLE search USING fts5 (
   path UNINDEXED,
   kind UNINDEXED,
@@ -116,6 +129,24 @@ export interface ReindexCounts {
   /** Entry and project files that do not parse; their text is still searchable. */
   unparsed: number;
   problems: number;
+}
+
+/** What refresh() found and re-read. */
+export interface RefreshResult {
+  /** Files added, changed or removed since the index last read them. */
+  changed: number;
+  /** True when it rebuilt the whole index instead of updating those files. */
+  rebuilt: boolean;
+}
+
+/** More changed files than this and refresh() rebuilds instead: one listing beats many. */
+const REBUILD_OVER = 200;
+
+/** A file's modified time and size, as stat gives them. */
+interface Stamp {
+  path: string;
+  mtimeMs: number;
+  size: number;
 }
 
 /** SQLite result codes meaning the file is not a usable database. */
@@ -146,7 +177,7 @@ export class VaultIndex {
   readonly fresh: boolean;
 
   private readonly insert: Record<
-    "entry" | "project" | "problem" | "search" | "loopType",
+    "entry" | "project" | "problem" | "search" | "loopType" | "file",
     Database.Statement
   >;
   /** Reindexes and updates run one at a time, so a slow read can't overwrite a newer one. */
@@ -168,6 +199,7 @@ export class VaultIndex {
       problem: db.prepare("INSERT INTO problems VALUES (?, ?, ?, ?)"),
       search: db.prepare("INSERT INTO search VALUES (?, ?, ?)"),
       loopType: db.prepare("INSERT INTO loop_types VALUES (?)"),
+      file: db.prepare("INSERT OR REPLACE INTO files VALUES (?, ?, ?)"),
     };
   }
 
@@ -219,13 +251,15 @@ export class VaultIndex {
         ...(await listMarkdown(this.vault, "projects")),
         ...(await listMarkdown(this.vault, "entries")),
       ];
+      const stamps = await stampAll(this.vault, [...paths, ...VAULT_YAML]);
       const files = await this.readFiles(paths);
       const yaml = await this.readVaultYaml();
       this.write(() => {
-        for (const table of ["entries", "projects", "problems", "search"]) {
+        for (const table of ["entries", "projects", "problems", "search", "files"]) {
           this.db.prepare(`DELETE FROM ${table}`).run();
         }
         this.putAll(files, yaml);
+        this.putStamps(stamps);
       });
       return this.counts();
     });
@@ -245,13 +279,59 @@ export class VaultIndex {
       for (const rel of rels) {
         for (const path of await listMarkdown(this.vault, rel)) present.add(path);
       }
-      const files = await this.readFiles([...present].sort(compare));
+      const sorted = [...present].sort(compare);
+      const stamps = await stampAll(this.vault, [...sorted, ...VAULT_YAML]);
+      const files = await this.readFiles(sorted);
       const yaml = await this.readVaultYaml();
       this.write(() => {
         for (const rel of rels) this.removeUnder(rel);
         this.putAll(files, yaml);
+        this.putStamps(stamps);
       });
     });
+  }
+
+  /**
+   * Finds the entry, project and vault YAML files added, changed or removed since the index
+   * last read them, by modified time and size, and re-reads only those. Many changes, or an
+   * index never filled, mean a full reindex. Call it before reading the index when files may
+   * have changed outside NGZ. An edit that keeps both the size and the modified time (within
+   * the file system's clock step) is not seen; reindex() always is.
+   */
+  async refresh(): Promise<RefreshResult> {
+    const known = new Map(
+      this.db
+        .prepare<[], { path: string; mtime_ms: number; size: number }>(
+          "SELECT path, mtime_ms, size FROM files",
+        )
+        .all()
+        .map((row) => [row.path, row] as const),
+    );
+    if (known.size === 0) {
+      const counts = await this.reindex();
+      return { changed: counts.entries + counts.projects + counts.unparsed, rebuilt: true };
+    }
+    const paths = [
+      ...(await listMarkdown(this.vault, "projects")),
+      ...(await listMarkdown(this.vault, "entries")),
+      ...VAULT_YAML,
+    ];
+    const changed = new Set<string>();
+    for (const now of await stampAll(this.vault, paths)) {
+      const then = known.get(now.path);
+      known.delete(now.path);
+      if (then === undefined || then.mtime_ms !== now.mtimeMs || then.size !== now.size) {
+        changed.add(now.path);
+      }
+    }
+    for (const gone of known.keys()) changed.add(gone);
+    if (changed.size === 0) return { changed: 0, rebuilt: false };
+    if (changed.size > REBUILD_OVER) {
+      await this.reindex();
+      return { changed: changed.size, rebuilt: true };
+    }
+    await this.update([...changed]);
+    return { changed: changed.size, rebuilt: false };
   }
 
   /**
@@ -277,6 +357,11 @@ export class VaultIndex {
       .all()
       .map((row) => ({ ...row, code: ProblemCode.parse(row.code) }))
       .sort((a, b) => compare(a.path, b.path) || compare(a.code, b.code));
+  }
+
+  /** Every entry, or one project's, newest first. */
+  entries(query: EntriesQuery = {}): EntrySummary[] {
+    return queryEntries(this.db, query);
   }
 
   /** Open loops, oldest first (docs/VAULT_FORMAT.md §7, ADR-0009). */
@@ -349,7 +434,7 @@ export class VaultIndex {
     const from = `${rel}/`;
     const to = `${rel}0`;
     const where = "path = ? OR (path >= ? AND path < ?)";
-    for (const table of ["entries", "projects", "search"]) {
+    for (const table of ["entries", "projects", "search", "files"]) {
       this.db.prepare(`DELETE FROM ${table} WHERE ${where}`).run(rel, from, to);
     }
     this.db.prepare(`DELETE FROM problems WHERE across = 0 AND (${where})`).run(rel, from, to);
@@ -439,6 +524,13 @@ export class VaultIndex {
     };
   }
 
+  /** Replaces the stamps of the files just read, and of the vault YAML files. */
+  private putStamps(stamps: readonly Stamp[]): void {
+    const marks = VAULT_YAML.map(() => "?").join(", ");
+    this.db.prepare(`DELETE FROM files WHERE path IN (${marks})`).run(...VAULT_YAML);
+    for (const s of stamps) this.insert.file.run(s.path, s.mtimeMs, s.size);
+  }
+
   private putProblem(problem: Problem, across: boolean): void {
     this.insert.problem.run(problem.path, problem.code, problem.message, across ? 1 : 0);
   }
@@ -488,6 +580,24 @@ export class VaultIndex {
   private putSearch(path: string, kind: SearchKind, text: string): void {
     this.insert.search.run(path, kind, indexText(text));
   }
+}
+
+/**
+ * The modified time and size of each path that is a file, taken before the file is read, so
+ * a change made while it is read shows as a change at the next refresh().
+ */
+async function stampAll(vault: string, paths: readonly string[]): Promise<Stamp[]> {
+  const stamps = await mapLimit(paths, async (path): Promise<Stamp | null> => {
+    try {
+      const s = await stat(resolveInVault(vault, path).abs);
+      return s.isFile() ? { path, mtimeMs: s.mtimeMs, size: s.size } : null;
+    } catch (cause) {
+      const code = (cause as NodeJS.ErrnoException).code;
+      if (code === "ENOENT" || code === "ENOTDIR") return null;
+      throw new NgzError("VAULT_READ_FAILED", `could not look at ${path}`, { cause });
+    }
+  });
+  return stamps.filter((s) => s !== null);
 }
 
 /** Deletes the index and SQLite's side files. Only ever called on .ngz/index.sqlite. */
