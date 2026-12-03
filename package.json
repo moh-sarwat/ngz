@@ -8,8 +8,10 @@
     "node": ">=24.11"
   },
   "scripts": {
+    "dev": "pnpm --filter @ngz/desktop dev",
     "test": "vitest run",
     "perf": "vitest run --config vitest.perf.config.ts",
+    "e2e": "pnpm --filter @ngz/desktop build && pnpm --filter @ngz/desktop e2e",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "tsc -b",

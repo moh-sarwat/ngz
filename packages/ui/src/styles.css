@@ -1,0 +1,14 @@
+/* Placeholder styles; the theme, type scale and fonts arrive in M1.4. Logical properties only. */
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  padding-block: 32px;
+  padding-inline: 32px;
+}
