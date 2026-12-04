@@ -1,0 +1,73 @@
+# Keyboard shortcuts
+
+<!-- Generated from packages/contracts/src/shortcuts.ts and the English UI strings.
+     Do not edit by hand: run `pnpm test -u` to update it. -->
+
+Every action in NGZ has a key. Press `?` in the app to see this list, in English or Arabic,
+with any keys you changed.
+
+- Keys are written as on an English keyboard and bound to the key's position, so they
+  work the same with an Arabic layout active.
+- `Mod` is Ctrl on Windows and Linux, and Cmd on macOS.
+- Two keys with a space between them (`G P`) are pressed one after the other, within 800 ms.
+- Keys for lists and screens work while you are not typing. Press `Esc` to leave the input.
+
+To change a key, put the action's id under `shortcuts:` in your vault's `ngz.yaml`
+(see [VAULT_FORMAT.md](VAULT_FORMAT.md)):
+
+```yaml
+shortcuts:
+  capture.quick: "Ctrl+Alt+Space"
+```
+
+## Anywhere in NGZ
+
+| Action | Keys | Id |
+| --- | --- | --- |
+| Command palette | `Mod+K` | `palette.open` |
+| Search | `/` | `search.open` |
+| Show these shortcuts | `?` | `help.shortcuts` |
+| Close a window like this one | `Esc` | `dialog.close` |
+| Go to the input | `N` | `input.focus` |
+| Go to Capture | `G C` | `go.capture` |
+| Go to a project | `G P` | `go.project` |
+| Go to Timeline | `G T` | `go.timeline` |
+| Switch between English and Arabic | `Mod+Shift+L` | `language.switch` |
+| Undo | `Mod+Z` | `undo` |
+
+## While typing an entry
+
+| Action | Keys | Id |
+| --- | --- | --- |
+| Save | `Enter` | `entry.save` |
+| New line | `Shift+Enter` | `entry.newLine` |
+| Accept the suggested chips | `Tab` | `entry.acceptChips` |
+| Save exactly as typed, without AI | `Mod+Enter` | `entry.saveAsTyped` |
+| Edit your last entry (input empty) | `Up` | `entry.editLast` |
+| Leave the input | `Esc` | `input.leave` |
+
+## In a list
+
+| Action | Keys | Id |
+| --- | --- | --- |
+| Next item | `J` | `list.next` |
+| Previous item | `K` | `list.previous` |
+| Open the item | `Enter` | `list.open` |
+| Edit | `E` | `list.edit` |
+| Resolve an open loop | `X` | `list.resolve` |
+| Change the type | `T` | `list.changeType` |
+| Change the project | `P` | `list.changeProject` |
+| Change the date | `D` | `list.changeDate` |
+| Move to trash | `Del` | `list.trash` |
+
+## On a project
+
+| Action | Keys | Id |
+| --- | --- | --- |
+| Set the project's status | `S` | `project.setStatus` |
+
+## From any app
+
+| Action | Keys | Id |
+| --- | --- | --- |
+| Quick capture | `Ctrl+Alt+N` | `capture.quick` |

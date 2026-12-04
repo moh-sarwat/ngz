@@ -26,6 +26,7 @@ export const SHORTCUT_ACTIONS = [
   { id: "palette.open", keys: "Mod+K", where: "app" },
   { id: "search.open", keys: "/", where: "app" },
   { id: "help.shortcuts", keys: "?", where: "app" },
+  { id: "dialog.close", keys: "Esc", where: "app" },
   { id: "input.focus", keys: "N", where: "app" },
   { id: "go.capture", keys: "G C", where: "app" },
   { id: "go.project", keys: "G P", where: "app" },
@@ -350,6 +351,60 @@ function defaultSequence(action: ShortcutAction): KeySequence {
   const sequence = parseShortcut(action.keys);
   if (sequence === undefined) throw new Error(`shortcut ${action.id}: cannot read ${action.keys}`);
   return sequence;
+}
+
+/** Labels for keys whose code is not simply a letter, digit or F-key. */
+const CODE_LABELS: Readonly<Record<string, string>> = {
+  Enter: "Enter",
+  Escape: "Esc",
+  Tab: "Tab",
+  Space: "Space",
+  Backspace: "Backspace",
+  Delete: "Del",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  Home: "Home",
+  End: "End",
+  PageUp: "PageUp",
+  PageDown: "PageDown",
+  Insert: "Insert",
+  ...Object.fromEntries(
+    Object.entries(NAMED_KEYS)
+      .filter(([label]) => label.length === 1 && !"↑↓←→".includes(label))
+      .map(([label, code]) => [code, label]),
+  ),
+};
+
+/** The character Shift and this key type on an English (US) keyboard, e.g. Slash → `?`. */
+const SHIFTED_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(SHIFTED_KEYS).map(([label, code]) => [code, label]),
+);
+
+function keyLabel(code: string): string {
+  const letter = /^Key([A-Z])$/.exec(code);
+  if (letter?.[1] !== undefined) return letter[1];
+  const digit = /^Digit([0-9])$/.exec(code);
+  if (digit?.[1] !== undefined) return digit[1];
+  return CODE_LABELS[code] ?? code;
+}
+
+/**
+ * The keys of one chord as shown to people, in the order they are held: `["Ctrl", "Shift",
+ * "L"]`. Mod becomes Ctrl, or Cmd on macOS (`mac`). A key that Shift turns into a character is
+ * shown as that character alone: Shift and `/` is `?`. Key names stay in English in every UI
+ * language, as printed on the keys.
+ */
+export function chordLabels(chord: KeyChord, mac: boolean): string[] {
+  const shifted = chord.shift ? SHIFTED_LABELS[chord.code] : undefined;
+  const labels: string[] = [];
+  if (chord.ctrl || (chord.mod && !mac)) labels.push("Ctrl");
+  if (chord.alt) labels.push(mac ? "Option" : "Alt");
+  if (chord.shift && shifted === undefined) labels.push("Shift");
+  if (chord.meta || (chord.mod && mac)) labels.push(mac ? "Cmd" : "Meta");
+  labels.push(shifted ?? keyLabel(chord.code));
+  return labels;
 }
 
 /** The registry's own clashes; a test keeps this empty. */

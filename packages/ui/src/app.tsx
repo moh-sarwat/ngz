@@ -1,21 +1,68 @@
 // The app's root. A placeholder until the screens arrive. It asks the main process for the
 // app's version, which shows the typed bridge working end to end, or says what failed, with
 // the error code. Every string comes from i18next (CLAUDE.md hard rule 7). The shortcut
-// provider wraps everything, so every screen can handle keys (ADR-0021).
-import type { ShortcutRemapWarning } from "@ngz/contracts";
+// provider wraps everything, so every screen can handle keys (ADR-0021); `?` opens the
+// cheat sheet over the page.
+import type { ShortcutBinding, ShortcutRemapWarning } from "@ngz/contracts";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "./api/client.js";
 import { type AppInfoLine, loadAppInfoLine } from "./app-info.js";
 import { switchLanguage } from "./i18n/i18n.js";
-import { ShortcutProvider, useResolvedShortcuts, useShortcut } from "./shortcuts/shortcuts.js";
+import { CheatSheet, Keys } from "./shortcuts/cheat-sheet.js";
+import {
+  isMac,
+  ShortcutProvider,
+  useResolvedShortcuts,
+  useShortcut,
+} from "./shortcuts/shortcuts.js";
 
-export function App({ api, mac }: { api: ApiClient | undefined; mac?: boolean }) {
+export function App({ api, mac = isMac() }: { api: ApiClient | undefined; mac?: boolean }) {
   const shortcuts = useResolvedShortcuts(api);
   return (
-    <ShortcutProvider bindings={shortcuts.bindings} {...(mac === undefined ? {} : { mac })}>
-      <Home api={api} warnings={shortcuts.warnings} />
+    <ShortcutProvider bindings={shortcuts.bindings} mac={mac}>
+      <Shell api={api} bindings={shortcuts.bindings} warnings={shortcuts.warnings} mac={mac} />
     </ShortcutProvider>
+  );
+}
+
+function Shell({
+  api,
+  bindings,
+  warnings,
+  mac,
+}: {
+  api: ApiClient | undefined;
+  bindings: readonly ShortcutBinding[];
+  warnings: readonly ShortcutRemapWarning[];
+  mac: boolean;
+}) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+  useShortcut("help.shortcuts", () => setSheetOpen((open) => !open));
+  useShortcut("dialog.close", () => setSheetOpen(false), sheetOpen);
+  const help = bindings.find((b) => b.id === "help.shortcuts");
+  return (
+    <>
+      {/* While the sheet is open the page behind it can't be focused or clicked. */}
+      <main className="app" inert={sheetOpen}>
+        <Home api={api} warnings={warnings} />
+        {help === undefined ? null : <ShortcutHint help={help} mac={mac} />}
+      </main>
+      {sheetOpen ? (
+        <CheatSheet bindings={bindings} mac={mac} onClose={() => setSheetOpen(false)} />
+      ) : null}
+    </>
+  );
+}
+
+/** "Press ? to see every shortcut." */
+function ShortcutHint({ help, mac }: { help: ShortcutBinding; mac: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <p className="muted hint">
+      {t("shortcuts.sheet.hintBefore")} <Keys sequence={help.sequence} mac={mac} />{" "}
+      {t("shortcuts.sheet.hintAfter")}
+    </p>
   );
 }
 
@@ -41,7 +88,7 @@ function Home({
     api !== undefined,
   );
   return (
-    <main className="app">
+    <>
       <h1>{t("app.name")}</h1>
       {line?.kind === "version" ? (
         <p className="version" dir="ltr">
@@ -59,7 +106,7 @@ function Home({
         </p>
       ) : null}
       {warnings.length > 0 ? <RemapWarnings warnings={warnings} /> : null}
-    </main>
+    </>
   );
 }
 

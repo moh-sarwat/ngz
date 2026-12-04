@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  chordLabels,
   defaultShortcutClashes,
   type KeyChord,
   parseShortcut,
@@ -139,5 +140,38 @@ describe("resolveShortcuts", () => {
     ]);
     expect(keysOf(r, "go.timeline")).toBe("G O");
     expect(keysOf(r, "go.project")).toBe("G P");
+  });
+});
+
+describe("chordLabels", () => {
+  const labels = (keys: string, mac: boolean) =>
+    (parseShortcut(keys) ?? []).map((c) => chordLabels(c, mac).join("+")).join(" ");
+
+  it.each([
+    ["Mod+K", "Ctrl+K", "Cmd+K"],
+    ["Mod+Shift+L", "Ctrl+Shift+L", "Shift+Cmd+L"],
+    ["Ctrl+Alt+N", "Ctrl+Alt+N", "Ctrl+Option+N"],
+    ["?", "?", "?"],
+    ["/", "/", "/"],
+    ["Shift+Enter", "Shift+Enter", "Shift+Enter"],
+    ["Esc", "Esc", "Esc"],
+    ["Del", "Del", "Del"],
+    ["Up", "↑", "↑"],
+    ["G P", "G P", "G P"],
+    ["Shift+1", "!", "!"],
+    ["F5", "F5", "F5"],
+    ["Cmd+.", "Meta+.", "Cmd+."],
+  ])("shows %s as %s, and %s on a Mac", (keys, other, mac) => {
+    expect(labels(keys, false)).toBe(other);
+    expect(labels(keys, true)).toBe(mac);
+  });
+
+  it("shows every default as keys that read back the same, Mod aside", () => {
+    const withoutMod = (keys: string) =>
+      parseShortcut(keys)?.map((c) => ({ ...c, ctrl: c.ctrl || c.mod, mod: false }));
+    for (const action of SHORTCUT_ACTIONS) {
+      const shown = labels(action.keys, false);
+      expect(withoutMod(shown), action.id).toEqual(withoutMod(action.keys));
+    }
   });
 });
