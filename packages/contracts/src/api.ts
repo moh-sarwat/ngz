@@ -23,6 +23,15 @@ export const apiCalls = {
     input: z.strictObject({ language: UiLanguage.optional() }),
     output: z.strictObject({ language: UiLanguage }),
   },
+  /**
+   * Shortcut remaps from the open vault's ngz.yaml, as written (`{action-id: keys}`). Empty
+   * when no vault is open. The UI resolves them against the registry (ADR-0021); a
+   * `vault.changed` event naming `ngz.yaml` means they may have changed.
+   */
+  "shortcuts.get": {
+    input: z.strictObject({}),
+    output: z.strictObject({ remaps: z.record(z.string(), z.string()) }),
+  },
   /** Facts about the running app, for the About screen and support. */
   "app.info": {
     input: z.strictObject({}),

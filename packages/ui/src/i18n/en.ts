@@ -11,6 +11,17 @@ export const en = {
     /** A call to the main process failed; the error code follows this text. */
     failed: "NGZ couldn't load its details. Error code:",
   },
+  shortcuts: {
+    warnings: {
+      /** Above the list of remaps in ngz.yaml that were not used. */
+      title: "Some shortcuts in ngz.yaml weren't used. Those actions keep their usual keys:",
+      UNKNOWN_ACTION: "there's no action with this name.",
+      UNREADABLE_KEYS:
+        "NGZ can't read these keys. Write them as on an English keyboard, like Ctrl+K or G P.",
+      /** The name of the action that has the keys follows this text. */
+      KEYS_TAKEN: "these keys already belong to",
+    },
+  },
 } as const;
 
 /** The shape every language must fill: the same keys, each a string. */

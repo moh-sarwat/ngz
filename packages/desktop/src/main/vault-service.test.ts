@@ -125,6 +125,16 @@ describe("VaultService", () => {
     expect(saved?.entry.project).toBe("kite");
   });
 
+  it("reads shortcut remaps from ngz.yaml, and again when it changes", async () => {
+    expect((await openWatching()).shortcutRemaps).toEqual({});
+    const config = await readFile(join(vault, "ngz.yaml"), "utf8");
+    await writeFile(
+      join(vault, "ngz.yaml"),
+      config.replace("shortcuts: {}", "shortcuts:\n  go.project: G O"),
+    );
+    await waitFor(() => expect(service?.shortcutRemaps).toEqual({ "go.project": "G O" }));
+  });
+
   it("keeps saving with the last settings when types.yaml breaks", async () => {
     await openWatching();
     await writeFile(join(vault, "types.yaml"), "- {key: [\n");

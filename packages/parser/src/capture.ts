@@ -38,6 +38,8 @@ export interface CaptureVault {
   readonly knownPeople: ReadonlySet<string>;
   /** Found while reading, e.g. people.yaml did not parse. */
   readonly warnings: readonly CaptureWarning[];
+  /** Shortcut remaps from ngz.yaml (`{action-id: keys}`), for the app's shortcut registry. */
+  readonly shortcuts: Readonly<Record<string, string>>;
 }
 
 /**
@@ -54,19 +56,21 @@ export async function loadCaptureVault(vault: string): Promise<CaptureVault> {
   if (!config.ok) throw cannotSave(config.problem);
   if (!types.ok) throw cannotSave(types.problem);
   const listed = people.ok ? people.file.data : [];
+  const settings = resolveVaultConfig(config.file.data);
   return {
     vault,
     parse: createParser({
       projects: projects.projects.map((p) => p.data),
       types: types.file.data,
       people: listed,
-      locale: resolveVaultConfig(config.file.data).locale,
+      locale: settings.locale,
     }),
     dueTypes: types.file.data
       .filter((t) => t.fields?.includes("due"))
       .map((t) => ({ key: t.key, letter: t.letter })),
     knownPeople: new Set(listed.map((p) => p.handle)),
     warnings: people.ok ? [] : [{ code: "PEOPLE_UNREADABLE", problem: people.problem }],
+    shortcuts: settings.shortcuts,
   };
 }
 

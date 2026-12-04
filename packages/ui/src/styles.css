@@ -148,3 +148,17 @@ a {
 .error {
   color: var(--danger);
 }
+
+.warning {
+  margin-block-start: var(--space-4);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-large);
+  background: var(--surface);
+}
+
+.warning ul {
+  margin-block: 0;
+  padding-inline-start: var(--space-6);
+}

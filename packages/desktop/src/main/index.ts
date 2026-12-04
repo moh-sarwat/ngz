@@ -133,6 +133,7 @@ function serveApi(startup: StartupReport, vault: Promise<VaultService | undefine
       platform: process.platform,
       sqlite: { version: startup.sqliteVersion, fts5: startup.fts5 },
     }),
+    "shortcuts.get": async () => ({ remaps: (await vault)?.shortcutRemaps ?? {} }),
     "entry.capture": async ({ text }) => (await requireVault(vault)).capture(text),
   };
   ipcMain.handle(CALL_CHANNEL, (event, method: unknown, input: unknown) =>

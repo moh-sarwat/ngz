@@ -93,7 +93,14 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
         grid; IBM Plex Sans Arabic; the check for physical CSS properties.
 - [ ] **M1.5 Shortcut registry.** One registry; physical keys (`KeyboardEvent.code`); two-key
       sequences time out at 800 ms; typing and navigating modes; remaps from `ngz.yaml`;
-      `?` cheat sheet and a generated `docs/SHORTCUTS.md`.
+      `?` cheat sheet and a generated `docs/SHORTCUTS.md`. Split into two PRs; key names and
+      remaps follow ADR-0021.
+  - [x] **M1.5a Registry and keys.** The registry in `contracts`; English key labels read
+        as physical keys; typing and navigating modes; 800 ms sequences; remaps from
+        `ngz.yaml` (`shortcuts.get`), unusable ones listed with the reason; `Mod+Shift+L`
+        switches the language.
+  - [ ] **M1.5b Cheat sheet.** `?` shows every action and its keys, in en and ar; a
+        generated `docs/SHORTCUTS.md` that a test keeps current.
 - [ ] **M1.6 First run.** Pick or create a vault, type a few project names, a guided first
       entry. The app remembers the vault in its own settings (app-data, not the vault).
 - [ ] **M1.7 Capture screen (`g c`).** Live chips while typing, `Enter` saves, `Shift+Enter`
