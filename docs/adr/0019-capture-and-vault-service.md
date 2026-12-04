@@ -1,6 +1,7 @@
 # ADR-0019: Shared capture and the vault service in the app
 
 - Status: proposed (written at the M1.3 review; accepted when Mohamed merges the M1.3 PR)
+- Decision 1 replaced by ADR-0022 (M1.6)
 - Date: 2026-12-03
 
 ## Context

@@ -10,5 +10,9 @@ export type UiLanguage = z.infer<typeof UiLanguage>;
  * The settings file. Keys this version does not know are kept, so an older app never drops
  * a setting a newer one wrote.
  */
-export const AppSettingsFile = z.looseObject({ language: UiLanguage.optional() });
+export const AppSettingsFile = z.looseObject({
+  language: UiLanguage.optional(),
+  /** The vault to open at start: an absolute folder path on this computer (ADR-0022). */
+  vault: z.string().min(1).optional(),
+});
 export type AppSettingsFile = z.infer<typeof AppSettingsFile>;

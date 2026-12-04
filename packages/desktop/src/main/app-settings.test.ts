@@ -50,6 +50,15 @@ describe("AppSettingsStore", () => {
     expect(await store.read()).toEqual({ language: "ar" });
   });
 
+  it("remembers the vault beside the language", async () => {
+    const store = new AppSettingsStore(file, log);
+    await store.update({ language: "ar" });
+    expect(await store.update({ vault: "/home/me/NGZ" })).toEqual({
+      language: "ar",
+      vault: "/home/me/NGZ",
+    });
+  });
+
   it("keeps keys it does not know, and fields left out", async () => {
     await writeFile(file, JSON.stringify({ language: "ar", vault: "/somewhere", z: [1] }));
     const store = new AppSettingsStore(file, log);

@@ -11,6 +11,12 @@ function setup(run: ApiHandlers["app.info"] = () => info) {
     "settings.get": vi.fn(() => ({ language: "en" as const })),
     "settings.set": vi.fn(() => ({ language: "en" as const })),
     "shortcuts.get": vi.fn(() => ({ remaps: {} })),
+    "vault.status": vi.fn(() => ({ state: "none" as const })),
+    "vault.open": vi.fn(() => ({ outcome: "cancelled" as const })),
+    "vault.create": vi.fn(() => ({ outcome: "cancelled" as const })),
+    "project.add": vi.fn(() => {
+      throw new NgzError("VAULT_NOT_OPEN", "no vault is open");
+    }),
     "entry.capture": vi.fn(() => {
       throw new NgzError("VAULT_NOT_OPEN", "no vault is open");
     }),
@@ -85,6 +91,25 @@ describe("handleCall", () => {
       ok: false,
       error: { code: "VAULT_NOT_OPEN" },
     });
+  });
+
+  it("never takes a folder path from the page for vault calls or bad project input", async () => {
+    const { handlers, context } = setup();
+    for (const [method, input] of [
+      ["vault.open", { dialogTitle: "Open", path: "C:\\Windows" }],
+      ["vault.open", { dialogTitle: "" }],
+      ["vault.create", { folder: "C:\\Windows", dialogTitle: "Create" }],
+      ["vault.create", { folder: "pick", dialogTitle: "x".repeat(201) }],
+      ["project.add", { slug: "../etc", name: "x" }],
+      ["project.add", { slug: "Atlas", name: "x" }],
+      ["project.add", { slug: "atlas", name: "  " }],
+    ] as const) {
+      const result = await handleCall(handlers, method, input, context);
+      expect(result).toMatchObject({ ok: false, error: { code: "API_INPUT_INVALID" } });
+    }
+    expect(handlers["vault.open"]).not.toHaveBeenCalled();
+    expect(handlers["vault.create"]).not.toHaveBeenCalled();
+    expect(handlers["project.add"]).not.toHaveBeenCalled();
   });
 
   it("logs an unexpected error and returns API_FAILED without its details", async () => {

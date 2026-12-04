@@ -1,7 +1,12 @@
 // The Electron main process: one hardened window showing the UI from packages/ui.
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
-import { type AppSettingsFile, CALL_CHANNEL, NgzError } from "@ngz/contracts";
+import { join } from "node:path";
+import {
+  type ApiEvent,
+  type ApiEventPayload,
+  type AppSettingsFile,
+  CALL_CHANNEL,
+} from "@ngz/contracts";
 import { app, BrowserWindow, dialog, ipcMain, protocol, session } from "electron";
 import { contentType, resolveAppFile } from "./app-protocol.js";
 import { AppSettingsStore, resolveLanguage } from "./app-settings.js";
@@ -18,6 +23,7 @@ import {
 } from "./security.js";
 import { checkSqlite, type StartupReport } from "./startup-check.js";
 import { VaultService } from "./vault-service.js";
+import { VaultSession } from "./vault-session.js";
 
 declare global {
   /** What the start-up check found; read by the end-to-end test and, later, an About screen. */
@@ -89,39 +95,52 @@ app.on("web-contents-created", (_event, contents) => {
 
 const log = (message: string, error: unknown) => console.error(`[ngz] ${message}`, error);
 
-/**
- * Opens the vault named by NGZ_VAULT, the variable the CLI reads too. Until the first-run
- * screen (M1.6) lets the user pick one, this is the only way to open a vault. Undefined
- * when none is set or it cannot be opened; calls that need a vault then say so.
- */
-async function openVault(): Promise<VaultService | undefined> {
-  const dir = process.env.NGZ_VAULT;
-  if (dir === undefined || dir === "") return undefined;
-  try {
-    return await VaultService.open({
-      vault: resolve(dir),
-      onChanged: (paths) => {
-        for (const win of BrowserWindow.getAllWindows()) {
-          sendEvent(win.webContents, "vault.changed", { paths });
-        }
-      },
-      log,
-    });
-  } catch (error) {
-    log(`could not open the vault at ${dir}`, error);
-    return undefined;
-  }
+function sendToWindows<E extends ApiEvent>(event: E, payload: ApiEventPayload<E>): void {
+  for (const win of BrowserWindow.getAllWindows()) sendEvent(win.webContents, event, payload);
 }
 
-async function requireVault(opening: Promise<VaultService | undefined>): Promise<VaultService> {
-  const service = await opening;
-  if (service === undefined) throw new NgzError("VAULT_NOT_OPEN", "no vault is open");
-  return service;
+/** Shows the system folder dialog over the app's window; undefined when cancelled. */
+async function pickFolder(title: string): Promise<string | undefined> {
+  const options: Electron.OpenDialogOptions = {
+    title,
+    properties: ["openDirectory", "createDirectory", "promptToCreate"],
+  };
+  const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+  const picked =
+    win === undefined
+      ? await dialog.showOpenDialog(options)
+      : await dialog.showOpenDialog(win, options);
+  return picked.canceled ? undefined : picked.filePaths[0];
+}
+
+/**
+ * The app's vault (ADR-0022): NGZ_VAULT if set (for tests and review, not remembered), else
+ * the one saved in the app's settings, else none until the first-run screen opens one.
+ */
+function startVaultSession(settings: AppSettingsStore): VaultSession<VaultService> {
+  const session = new VaultSession<VaultService>({
+    settings,
+    envVault: process.env.NGZ_VAULT,
+    pickFolder,
+    openVault: (vault) =>
+      VaultService.open({
+        vault,
+        onChanged: (paths) => sendToWindows("vault.changed", { paths }),
+        log,
+      }),
+    onStatus: (status) => sendToWindows("vault.switched", status),
+    log,
+  });
+  void session.start();
+  return session;
 }
 
 /** Answers the UI's calls. Each call is checked by handleCall before its handler runs. */
-function serveApi(startup: StartupReport, vault: Promise<VaultService | undefined>): void {
-  const settings = new AppSettingsStore(join(app.getPath("userData"), "settings.json"), log);
+function serveApi(
+  startup: StartupReport,
+  settings: AppSettingsStore,
+  vault: VaultSession<VaultService>,
+): void {
   // NGZ_LANGUAGE (en or ar) starts the app in that language, for tests and review.
   const language = (saved: AppSettingsFile) =>
     resolveLanguage(process.env.NGZ_LANGUAGE, saved.language, app.getPreferredSystemLanguages());
@@ -133,8 +152,15 @@ function serveApi(startup: StartupReport, vault: Promise<VaultService | undefine
       platform: process.platform,
       sqlite: { version: startup.sqliteVersion, fts5: startup.fts5 },
     }),
-    "shortcuts.get": async () => ({ remaps: (await vault)?.shortcutRemaps ?? {} }),
-    "entry.capture": async ({ text }) => (await requireVault(vault)).capture(text),
+    "shortcuts.get": async () => {
+      await vault.status();
+      return { remaps: vault.openNow?.shortcutRemaps ?? {} };
+    },
+    "vault.status": () => vault.status(),
+    "vault.open": ({ dialogTitle }) => vault.open(dialogTitle),
+    "vault.create": ({ folder, dialogTitle }) => vault.create(folder, dialogTitle),
+    "project.add": async (input) => (await vault.vault()).addProject(input),
+    "entry.capture": async ({ text }) => (await vault.vault()).capture(text),
   };
   ipcMain.handle(CALL_CHANNEL, (event, method: unknown, input: unknown) =>
     handleCall(handlers, method, input, {
@@ -157,14 +183,14 @@ function createMainWindow(): BrowserWindow {
  * The windows are already closed by `will-quit`, so the app then exits directly: calling
  * `app.quit()` again from here is sometimes ignored, which left the app running.
  */
-function closeOnQuit(vault: Promise<VaultService | undefined>): void {
+function closeOnQuit(vault: VaultSession<VaultService>): void {
   let closing = false;
   app.on("will-quit", (event) => {
     event.preventDefault();
     if (closing) return;
     closing = true;
     void vault
-      .then((service) => service?.close())
+      .close()
       .catch((error: unknown) => log("closing the vault failed", error))
       .finally(() => app.exit(0));
   });
@@ -189,9 +215,10 @@ if (!app.requestSingleInstanceLock()) {
     .then(() => {
       const startup = checkSqlite();
       globalThis.ngzStartupReport = startup;
-      const vault = openVault();
+      const settings = new AppSettingsStore(join(app.getPath("userData"), "settings.json"), log);
+      const vault = startVaultSession(settings);
       serveUi();
-      serveApi(startup, vault);
+      serveApi(startup, settings, vault);
       closeOnQuit(vault);
       lockDownSession();
       createMainWindow();

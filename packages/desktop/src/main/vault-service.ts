@@ -1,8 +1,8 @@
 // The open vault in the main process: one index kept open, kept current by a watcher, and the
 // vault's settings read once for saving (docs/SPEC.md §3). No Electron here, so it is tested
 // with plain Node; index.ts connects `onChanged` to the windows.
-import type { ApiOutput, CaptureWarning } from "@ngz/contracts";
-import { VaultIndex, type VaultWatcher, watchVault } from "@ngz/core";
+import type { ApiInput, ApiOutput, CaptureWarning, ProjectFrontmatter } from "@ngz/contracts";
+import { createProject, VaultIndex, type VaultWatcher, watchVault } from "@ngz/core";
 import { type CaptureVault, captureEntry, loadCaptureVault } from "@ngz/parser";
 
 export interface VaultServiceOptions {
@@ -87,6 +87,29 @@ export class VaultService {
     };
   }
 
+  /**
+   * Adds a project, as `ngz project add` does (ADR-0015). The settings used for saving are
+   * read again before this returns, so a `#slug` captured next finds it. Throws
+   * `VAULT_FILE_EXISTS` if the slug is taken; a failure after the save is logged.
+   */
+  async addProject(input: ApiInput<"project.add">): Promise<ApiOutput<"project.add">> {
+    const data: ProjectFrontmatter = {
+      v: 1,
+      slug: input.slug,
+      name: input.name,
+      aliases: input.aliases ?? [],
+    };
+    const saved = await createProject(this.options.vault, data, "");
+    try {
+      await this.index.update([saved.path]);
+    } catch (error) {
+      this.options.log("updating the index after adding a project failed", error);
+    }
+    await this.reloadSettings();
+    this.options.onChanged([saved.path]);
+    return { path: saved.path, project: saved.data };
+  }
+
   /** Shortcut remaps from ngz.yaml, as last read. */
   get shortcutRemaps(): Record<string, string> {
     return { ...this.context.shortcuts };
@@ -106,15 +129,17 @@ export class VaultService {
    */
   private async changed(paths: string[]): Promise<void> {
     await this.index.update(paths);
-    if (paths.some(changesSettings)) {
-      try {
-        this.context = await loadCaptureVault(this.options.vault);
-      } catch (error) {
-        // A broken types.yaml mid-edit: keep saving with the settings read last time.
-        this.options.log("re-reading the vault settings failed; keeping the last ones", error);
-      }
-    }
+    if (paths.some(changesSettings)) await this.reloadSettings();
     this.options.onChanged(paths);
+  }
+
+  private async reloadSettings(): Promise<void> {
+    try {
+      this.context = await loadCaptureVault(this.options.vault);
+    } catch (error) {
+      // A broken types.yaml mid-edit: keep saving with the settings read last time.
+      this.options.log("re-reading the vault settings failed; keeping the last ones", error);
+    }
   }
 }
 

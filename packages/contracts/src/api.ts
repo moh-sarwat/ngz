@@ -6,7 +6,12 @@ import { UiLanguage } from "./app-settings.js";
 import { CaptureHint, CaptureWarning } from "./capture.js";
 import { EntryFrontmatter } from "./entry.js";
 import { NgzErrorCode } from "./errors.js";
-import { Handle } from "./primitives.js";
+import { Handle, Slug } from "./primitives.js";
+import { ProjectFrontmatter } from "./project.js";
+import { VaultCreateResult, VaultOpenResult, VaultStatus } from "./vault-status.js";
+
+/** The title of the system folder dialog, translated by the UI. */
+const DialogTitle = z.string().trim().min(1).max(200);
 
 /** The calls. Names are `area.verb`; inputs are always objects so fields can be added later. */
 export const apiCalls = {
@@ -44,6 +49,48 @@ export const apiCalls = {
       sqlite: z.strictObject({ version: z.string().min(1), fts5: z.boolean() }),
     }),
   },
+  /** Which vault is open, if any (ADR-0022). */
+  "vault.status": {
+    input: z.strictObject({}),
+    output: VaultStatus,
+  },
+  /**
+   * Shows the system folder dialog and opens the vault chosen there, which the app then
+   * remembers. A folder that is not a vault is reported, not changed. If it cannot be opened
+   * (e.g. a broken ngz.yaml) the call fails and the vault open before stays open.
+   */
+  "vault.open": {
+    input: z.strictObject({ dialogTitle: DialogTitle }),
+    output: VaultOpenResult,
+  },
+  /**
+   * Makes a new vault and opens it. `pick` shows the system folder dialog; `last-picked`
+   * uses the folder chosen in the last dialog (after `vault.open` said `not-a-vault`). The
+   * folder must be empty: `VAULT_FOLDER_NOT_EMPTY`, or `VAULT_FILE_EXISTS` for a vault.
+   */
+  "vault.create": {
+    input: z.strictObject({
+      folder: z.enum(["pick", "last-picked"]),
+      dialogTitle: DialogTitle,
+    }),
+    output: VaultCreateResult,
+  },
+  /**
+   * Adds a project, as `ngz project add` does (ADR-0015). `VAULT_FILE_EXISTS` if the slug is
+   * taken. A `#slug` typed in the next capture finds it.
+   */
+  "project.add": {
+    input: z.strictObject({
+      slug: Slug,
+      name: z.string().trim().min(1),
+      aliases: z.array(z.string().trim().min(1)).optional(),
+    }),
+    output: z.strictObject({
+      /** Where the project was saved, from the vault root with `/` separators. */
+      path: z.string().min(1),
+      project: ProjectFrontmatter,
+    }),
+  },
   /**
    * Saves one typed line as an entry, as `ngz add` does: tokens and rules, no AI. The entry
    * is on disk when this returns; hints and warnings never mean it was not saved.
@@ -72,6 +119,8 @@ export const apiEvents = {
     /** The changed paths, from the vault root with `/` separators. */
     paths: z.array(z.string().min(1)),
   }),
+  /** Another vault was opened, or the first one; everything read from the old one is stale. */
+  "vault.switched": VaultStatus,
 } as const;
 
 export type ApiMethod = keyof typeof apiCalls;

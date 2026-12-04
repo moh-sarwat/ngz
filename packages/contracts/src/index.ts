@@ -13,3 +13,4 @@ export * from "./project.js";
 export * from "./shortcuts.js";
 export * from "./type-def.js";
 export * from "./vault-config.js";
+export * from "./vault-status.js";

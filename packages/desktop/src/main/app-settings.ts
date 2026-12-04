@@ -54,9 +54,13 @@ export class AppSettingsStore {
    * leaves the old file or the new one, never half of each. A file that could not be read is
    * copied to `<name>.broken` first, so nothing the user had is lost.
    */
-  async update(changes: { language?: UiLanguage | undefined }): Promise<AppSettingsFile> {
+  async update(changes: {
+    language?: UiLanguage | undefined;
+    vault?: string | undefined;
+  }): Promise<AppSettingsFile> {
     const next: AppSettingsFile = { ...(await this.read()) };
     if (changes.language !== undefined) next.language = changes.language;
+    if (changes.vault !== undefined) next.vault = changes.vault;
     await mkdir(dirname(this.file), { recursive: true });
     if (this.broken) await copyFile(this.file, `${this.file}.broken`);
     const temp = `${this.file}.${process.pid}.tmp`;
