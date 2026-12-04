@@ -10,6 +10,7 @@ function setup(run: ApiHandlers["app.info"] = () => info) {
     "app.info": vi.fn(run),
     "settings.get": vi.fn(() => ({ language: "en" as const })),
     "settings.set": vi.fn(() => ({ language: "en" as const })),
+    "shortcuts.get": vi.fn(() => ({ remaps: {} })),
     "entry.capture": vi.fn(() => {
       throw new NgzError("VAULT_NOT_OPEN", "no vault is open");
     }),

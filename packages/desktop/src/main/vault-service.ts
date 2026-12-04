@@ -87,6 +87,11 @@ export class VaultService {
     };
   }
 
+  /** Shortcut remaps from ngz.yaml, as last read. */
+  get shortcutRemaps(): Record<string, string> {
+    return { ...this.context.shortcuts };
+  }
+
   /** Stops watching and closes the index. */
   async close(): Promise<void> {
     const watcher = this.watcher;

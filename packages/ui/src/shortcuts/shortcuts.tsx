@@ -1,0 +1,138 @@
+// The app's one keyboard listener (ADR-0021). Screens say which actions they handle with
+// useShortcut; the provider matches each key press against the registry and calls the
+// handler. Keys for actions no screen handles pass through to the page untouched.
+import {
+  type ResolvedShortcuts,
+  resolveShortcuts,
+  type ShortcutBinding,
+  type ShortcutId,
+} from "@ngz/contracts";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { ApiClient } from "../api/client.js";
+import { createShortcutMatcher, type ShortcutMode } from "./matcher.js";
+
+type Handler = () => void;
+
+interface Registry {
+  /** Adds a handler; the newest one for an action runs. Returns a function that removes it. */
+  add(id: ShortcutId, handler: Handler): () => void;
+}
+
+const ShortcutContext = createContext<Registry | undefined>(undefined);
+
+/** True on macOS, where Mod means Cmd. The sandboxed page has no `process`, so it asks the browser. */
+export function isMac(nav: Pick<Navigator, "userAgent"> = navigator): boolean {
+  return /Macintosh|Mac OS X/.test(nav.userAgent);
+}
+
+/** Typing mode: focus is in a place that takes text. */
+export function modeFor(target: EventTarget | null): ShortcutMode {
+  if (!(target instanceof HTMLElement)) return "navigating";
+  if (target.isContentEditable) return "typing";
+  return target.closest("input, textarea, select") === null ? "navigating" : "typing";
+}
+
+export function ShortcutProvider({
+  bindings,
+  mac = isMac(),
+  children,
+}: {
+  bindings: readonly ShortcutBinding[];
+  mac?: boolean;
+  children: ReactNode;
+}) {
+  const handlers = useRef(new Map<ShortcutId, Handler[]>());
+  const registry = useMemo<Registry>(
+    () => ({
+      add(id, handler) {
+        const list = handlers.current.get(id) ?? [];
+        handlers.current.set(id, [...list, handler]);
+        return () => {
+          const now = handlers.current.get(id) ?? [];
+          handlers.current.set(
+            id,
+            now.filter((h) => h !== handler),
+          );
+        };
+      },
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    const matcher = createShortcutMatcher(bindings, { mac });
+    const enabled = (id: ShortcutId) => (handlers.current.get(id)?.length ?? 0) > 0;
+    const onKey = (event: KeyboardEvent) => {
+      // An input method is composing a character (e.g. Arabic with diacritics): not ours.
+      if (event.isComposing || event.defaultPrevented) return;
+      const result = matcher.press(event, modeFor(event.target), enabled, event.timeStamp);
+      if (result.kind === "none") return;
+      event.preventDefault();
+      if (result.kind === "action") handlers.current.get(result.id)?.at(-1)?.();
+    };
+    const onBlur = () => matcher.reset();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [bindings, mac]);
+
+  return <ShortcutContext.Provider value={registry}>{children}</ShortcutContext.Provider>;
+}
+
+/** Runs `handler` when the action's keys are pressed, while this component is shown. */
+export function useShortcut(id: ShortcutId, handler: Handler, enabled = true): void {
+  const registry = useContext(ShortcutContext);
+  if (registry === undefined) throw new Error("useShortcut needs a ShortcutProvider");
+  const latest = useRef(handler);
+  latest.current = handler;
+  useEffect(() => {
+    if (!enabled) return;
+    return registry.add(id, () => latest.current());
+  }, [registry, id, enabled]);
+}
+
+const DEFAULTS = resolveShortcuts({});
+
+/**
+ * The keys in force: the defaults, then the open vault's remaps once they arrive, read again
+ * whenever ngz.yaml changes. If the remaps cannot be read the defaults stay, and it is logged.
+ */
+export function useResolvedShortcuts(
+  api: ApiClient | undefined,
+  log: (error: unknown) => void = (error) => console.error(error),
+): ResolvedShortcuts {
+  const [resolved, setResolved] = useState<ResolvedShortcuts>(DEFAULTS);
+  const logRef = useRef(log);
+  logRef.current = log;
+  useEffect(() => {
+    if (api === undefined) return;
+    let live = true;
+    const load = () =>
+      api.call("shortcuts.get", {}).then(
+        ({ remaps }) => {
+          if (live) setResolved(resolveShortcuts(remaps));
+        },
+        (error: unknown) => logRef.current(error),
+      );
+    void load();
+    const stop = api.on("vault.changed", ({ paths }) => {
+      if (paths.includes("ngz.yaml")) void load();
+    });
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [api]);
+  return resolved;
+}

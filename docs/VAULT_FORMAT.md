@@ -144,6 +144,11 @@ status_rules:
 shortcuts: {}            # user remaps: {action-id: "Ctrl+Alt+N"}
 ```
 
+`shortcuts` maps an action id to keys written as English key labels: `Ctrl+Alt+N`, `Mod+K`
+(Ctrl, or Cmd on macOS), `?`, `G P` (two keys in a row). They bind to key positions, so they
+work with any layout. A remap NGZ cannot use is ignored with a warning and that action keeps
+its default (ADR-0021). The action ids are listed in `docs/SHORTCUTS.md`.
+
 ## 9. .ngz/ (local, disposable)
 
 `index.sqlite` (entries, projects, FTS5 with Arabic normalisation), `corrections.jsonl`,

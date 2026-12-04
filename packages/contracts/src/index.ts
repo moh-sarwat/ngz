@@ -10,5 +10,6 @@ export * from "./errors.js";
 export * from "./person.js";
 export * from "./primitives.js";
 export * from "./project.js";
+export * from "./shortcuts.js";
 export * from "./type-def.js";
 export * from "./vault-config.js";
