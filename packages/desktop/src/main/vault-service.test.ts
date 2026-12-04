@@ -29,6 +29,17 @@ async function open(): Promise<VaultService> {
 
 const changed = () => changes.flat();
 
+/**
+ * Opens the service and waits until its watcher is reporting: on macOS a watcher can miss
+ * changes made in its first moments. The probe file is not indexed, so it changes nothing.
+ */
+async function openWatching(): Promise<VaultService> {
+  const svc = await open();
+  await writeFile(join(vault, "probe.txt"), "probe");
+  await waitFor(() => expect(changed()).toContain("probe.txt"));
+  return svc;
+}
+
 /** Searches the index the way another reader would, after the service has written it. */
 function search(query: string): string[] {
   const index = VaultIndex.open(vault);
@@ -81,7 +92,7 @@ describe("VaultService", () => {
   });
 
   it("indexes a file written by another program and tells the UI", async () => {
-    await open();
+    await openWatching();
     const path = "entries/2026/12/2026-12-03T1100_note_01JEBBBBBB.md";
     await writeFile(
       join(vault, path),
@@ -92,17 +103,15 @@ describe("VaultService", () => {
   });
 
   it("drops a file from the index when it moves to the trash", async () => {
-    const saved = await (await open()).capture("!n wombat census", now);
+    const saved = await (await openWatching()).capture("!n wombat census", now);
     await mkdir(join(vault, ".trash/entries"), { recursive: true });
     await rename(join(vault, saved.path), join(vault, ".trash/entries/x.md"));
-    await waitFor(() =>
-      expect(search("wombat"), JSON.stringify({ changes, log: log.mock.calls })).toEqual([]),
-    );
+    await waitFor(() => expect(search("wombat")).toEqual([]));
     expect(changed().some((p) => p.startsWith(".trash"))).toBe(false);
-  }, 15_000);
+  });
 
   it("uses a project added from outside on the next save", async () => {
-    await open();
+    await openWatching();
     await writeFile(
       join(vault, "projects/kite.md"),
       "---\nv: 1\nslug: kite\nname: Kite\nstatus: active\ncreated: 2026-12-03\n---\n",
@@ -113,7 +122,7 @@ describe("VaultService", () => {
   });
 
   it("keeps saving with the last settings when types.yaml breaks", async () => {
-    await open();
+    await openWatching();
     await writeFile(join(vault, "types.yaml"), "- {key: [\n");
     await waitFor(() => expect(changed()).toContain("types.yaml"));
     const saved = await service?.capture("!d ship on Monday", now);

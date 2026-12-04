@@ -35,25 +35,27 @@ export class VaultService {
   ) {}
 
   /**
-   * Opens the vault: the index is brought up to date with files changed while the app was
-   * closed, then watched. Throws `VAULT_FILE_INVALID` if ngz.yaml or types.yaml cannot be used.
+   * Opens the vault: starts watching, then brings the index up to date with files changed
+   * while the app was closed. Watching first means a change made while the app opens is
+   * caught by one or the other. (On macOS a watcher can miss changes in its first moments.)
+   * Throws `VAULT_FILE_INVALID` if ngz.yaml or types.yaml cannot be used.
    */
   static async open(options: VaultServiceOptions): Promise<VaultService> {
     const context = await loadCaptureVault(options.vault);
     const index = VaultIndex.open(options.vault);
+    const service = new VaultService(options, index, context, undefined);
     try {
-      if (index.fresh) await index.reindex();
-      else await index.refresh();
-      const service = new VaultService(options, index, context, undefined);
       service.watcher = await watchVault({
         vault: options.vault,
         settleMs: options.settleMs,
         onChange: (paths) => service.changed(paths),
         onError: (error) => options.log("watching the vault failed", error),
       });
+      if (index.fresh) await index.reindex();
+      else await index.refresh();
       return service;
     } catch (error) {
-      index.close();
+      await service.close();
       throw error;
     }
   }

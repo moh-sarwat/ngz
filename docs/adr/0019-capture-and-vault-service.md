@@ -27,7 +27,10 @@ ADRs do not settle. The first was decided by Mohamed when the task started.
    the same file changes nothing, so this costs a few milliseconds and needs no list of
    "our own" files that could hide a real change made just after.
 5. **The watcher skips `.ngz/`, `.trash/` and `.git/`** and groups changes over 100 ms. It
-   watches the whole vault folder, so a new root file or folder is seen too.
+   watches the whole vault folder, so a new root file or folder is seen too. On opening, the
+   app starts watching first and then catches the index up, because on macOS a new watcher
+   can miss changes made in its first moments (seen in CI). A change made while the app opens
+   is then caught by one or the other.
 6. **When types.yaml (or ngz.yaml) breaks while the app runs, saving goes on with the
    settings read last.** The problem is logged. The CLI, which reads
    the settings fresh for each save, still refuses to save with a broken types.yaml. The app
