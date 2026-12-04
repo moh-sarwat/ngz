@@ -66,6 +66,14 @@ shortcuts:
 | --- | --- | --- |
 | Set the project's status | `S` | `project.setStatus` |
 
+## When setting up NGZ
+
+| Action | Keys | Id |
+| --- | --- | --- |
+| Open a vault | `Mod+O` | `vault.open` |
+| Make a new vault | `Mod+N` | `vault.create` |
+| Continue, or skip this step | `Mod+Shift+Enter` | `setup.continue` |
+
 ## From any app
 
 | Action | Keys | Id |

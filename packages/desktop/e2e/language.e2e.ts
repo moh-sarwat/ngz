@@ -39,7 +39,7 @@ type PageGlobals = {
 
 test("NGZ_LANGUAGE=ar opens the UI in Arabic, right to left", async () => {
   const win = await app.firstWindow();
-  await expect(win.locator(".version")).toBeVisible();
+  await expect(win.locator(".first-run")).toBeVisible(); // no vault: the first-run screen
   const root = await win.evaluate(() => {
     const { lang, dir } = (globalThis as unknown as PageGlobals).document.documentElement;
     return { lang, dir };

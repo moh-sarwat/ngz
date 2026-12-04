@@ -1,10 +1,22 @@
 // The `?` cheat sheet: every action in the registry and the keys in force for it, remaps
 // included, grouped by where it works (docs/SPEC.md "Keyboard model"). Key names stay in
 // English, as printed on the keys; everything else is translated.
-import { chordLabels, type KeySequence, type ShortcutBinding } from "@ngz/contracts";
+import {
+  chordLabels,
+  type KeySequence,
+  type ShortcutBinding,
+  type ShortcutId,
+} from "@ngz/contracts";
 import { Fragment, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { groupByWhere } from "./shortcut-groups.js";
+import { useBinding } from "./shortcuts.js";
+
+/** The keys in force for one action, for a button or a hint. Nothing if it has none. */
+export function ActionKeys({ id }: { id: ShortcutId }) {
+  const { binding, mac } = useBinding(id);
+  return binding === undefined ? null : <Keys sequence={binding.sequence} mac={mac} />;
+}
 
 /** One key press or a two-key sequence, as `<kbd>`s. Each key press reads left to right. */
 export function Keys({ sequence, mac }: { sequence: KeySequence; mac: boolean }) {

@@ -11,6 +11,73 @@ export const en = {
     /** A call to the main process failed; the error code follows this text. */
     failed: "NGZ couldn't load its details. Error code:",
   },
+  /** Why a call failed, by error code. The code itself follows, after `codeLabel`. */
+  errors: {
+    codeLabel: "Error code:",
+    VAULT_NOT_FOUND: "NGZ can't find the vault there. If it's on a drive, connect the drive.",
+    VAULT_READ_FAILED: "NGZ couldn't read files in that folder. Check that you can open it.",
+    VAULT_WRITE_FAILED: "NGZ couldn't save in that folder. Check that you can write to it.",
+    VAULT_FILE_INVALID: "A file in the vault couldn't be read, so NGZ left it untouched.",
+    VAULT_FOLDER_NOT_EMPTY: "That folder has other files in it. A new vault needs an empty folder.",
+    VAULT_FILE_EXISTS: "That's already taken.",
+    other: "Something went wrong.",
+  },
+  /** The first-run screens (docs/SPEC.md "First run", ADR-0022). */
+  firstRun: {
+    welcome: {
+      intro:
+        "NGZ keeps your project log in a folder of plain Markdown files, called a vault. Open the one you have, or make a new one.",
+      open: "Open a vault",
+      create: "Make a new vault",
+      /** The title of the system folder dialog. */
+      openDialog: "Open a vault",
+      createDialog: "Choose an empty folder for the new vault",
+      /** The folder's path follows each of these. */
+      notAVault: "This folder isn't a vault yet:",
+      emptyCanCreate: "It's empty, so NGZ can make it one.",
+      notEmpty: "It has other files in it. Pick an empty folder for a new vault.",
+      createHere: "Make a vault here",
+      failed: "NGZ couldn't open your vault:",
+      failedHelp:
+        "If it's on a drive that isn't connected, connect it and restart NGZ. Or open or make another vault.",
+    },
+    projects: {
+      title: "Your projects",
+      intro: "Type a few projects you're working on.",
+      /** Before an example token, like #atlas-launch. */
+      tokenHint: "To file an entry under a project, write its short name after #, like",
+      name: "Project name",
+      slug: "Short name",
+      /** Below a short name that can't be used. */
+      slugRule: "Use lowercase a-z, 0-9 and single hyphens, up to 40 characters.",
+      slugMissing: "Type a short name in English letters, like atlas-launch.",
+      slugTwice: "Two projects have this short name.",
+      saved: "Saved",
+      continue: "Continue",
+      skip: "Skip",
+      /** Before the keys that continue. */
+      keysHint: "Enter goes to the next project.",
+    },
+    entry: {
+      title: "Your first entry",
+      intro: "Type one line and press Enter. Tokens tell NGZ what it is:",
+      /** Beside each example token. Tokens stay in Latin letters in every language. */
+      tokens: {
+        project: "the project",
+        type: "the type: d is a decision",
+        person: "a person",
+        date: "when it happened",
+      },
+      label: "Entry",
+      /** The text after the tokens in the suggested entry. */
+      example: "launch moves to March",
+      save: "Save",
+      skip: "Skip",
+      /** After the entry is saved; its path follows. */
+      saved: "Saved to",
+      continue: "Continue",
+    },
+  },
   shortcuts: {
     /** The cheat sheet that `?` opens. */
     sheet: {
@@ -33,6 +100,7 @@ export const en = {
       list: "In a list",
       project: "On a project",
       review: "In review",
+      setup: "When setting up NGZ",
     },
     /** One name per action in the shortcut registry (packages/contracts/src/shortcuts.ts). */
     actions: {
@@ -64,6 +132,8 @@ export const en = {
         trash: "Move to trash",
       },
       project: { setStatus: "Set the project's status" },
+      vault: { open: "Open a vault", create: "Make a new vault" },
+      setup: { continue: "Continue, or skip this step" },
     },
     warnings: {
       /** Above the list of remaps in ngz.yaml that were not used. */

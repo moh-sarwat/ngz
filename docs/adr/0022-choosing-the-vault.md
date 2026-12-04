@@ -1,7 +1,7 @@
 # ADR-0022: Choosing the vault on first run
 
-- Status: proposed (questions answered by Mohamed, 2026-12-04, at the start of M1.6;
-  accepted when he merges the M1.6a PR)
+- Status: accepted (Mohamed, 2026-12-04: questions answered at the start of M1.6, M1.6a
+  merged; the addendum answered at the start of M1.6b)
 - Date: 2026-12-04
 
 ## Context
@@ -55,3 +55,24 @@ project's slug is typed on this screen, or what becomes of `NGZ_VAULT`.
 ADR-0019's decision 1 is replaced. New calls: `vault.status`, `vault.open`, `vault.create`,
 `project.add`; new event `vault.switched`; new error code `VAULT_FOLDER_NOT_EMPTY`. The
 vault format does not change. M1.6 is split into M1.6a (these calls) and M1.6b (the screens).
+
+## Addendum: the first-run screens (M1.6b)
+
+Answered by Mohamed on 2026-12-04, at the start of M1.6b.
+
+1. **Keys.** `Mod+O` opens a vault and `Mod+N` makes a new one. After a folder that is not a
+   vault but is empty, `Mod+N` makes the vault there. `Mod+Shift+Enter` continues, or skips a
+   step. It is the only key free of clashes: `Mod+Enter` is already "save exactly as typed" in
+   the entry input. The three are listed under a new group, "When setting up NGZ" (`setup`).
+   As in `app`, keys with Ctrl or Cmd also work while typing. Opening and making a vault are
+   meant to work anywhere later, to switch vaults; for now they work only on the first-run
+   screens. Inside the projects step, Enter alone moves to the next project's name. That is
+   moving between fields, as Tab does, so it is not a registry action.
+2. **No project typed.** The guided entry then suggests `!d launch moves to March` with no
+   `#project`. The entry is saved without a project, and no project is created silently.
+3. **Tokens stay in Latin letters.** In Arabic, the suggested entry's words are Arabic and its
+   tokens (`#`, `!d`) are not. Example tokens are shown as left-to-right code, never inside a
+   translated sentence, so the bidi algorithm cannot reorder them.
+4. **Slugs filled in only from Latin names.** Accents are dropped (`Café` → `cafe`). A name
+   with any other letters (Arabic, Cyrillic, `ß`) leaves the short name empty, to be typed.
+   This applies decision 7 beyond Arabic.

@@ -35,7 +35,7 @@ async function englishWindow() {
     (globalThis as unknown as Globals).ngz?.call("settings.set", { language: "en" }),
   );
   await win.reload();
-  await expect(win.locator(".version")).toBeVisible();
+  await expect(win.locator(".first-run")).toBeVisible(); // no vault: the first-run screen
   return win;
 }
 

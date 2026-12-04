@@ -1,13 +1,14 @@
-// The app's root. A placeholder until the screens arrive. It asks the main process for the
-// app's version, which shows the typed bridge working end to end, or says what failed, with
-// the error code. Every string comes from i18next (CLAUDE.md hard rule 7). The shortcut
+// The app's root. With no vault open it shows the first run (ADR-0022); with one, a
+// placeholder until the screens arrive, which asks the main process for the app's version and
+// says what failed, with the error code. Every string comes from i18next (CLAUDE.md hard rule 7). The shortcut
 // provider wraps everything, so every screen can handle keys (ADR-0021); `?` opens the
 // cheat sheet over the page.
 import type { ShortcutBinding, ShortcutRemapWarning } from "@ngz/contracts";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "./api/client.js";
 import { type AppInfoLine, loadAppInfoLine } from "./app-info.js";
+import { FirstRun } from "./first-run/first-run.js";
 import { switchLanguage } from "./i18n/i18n.js";
 import { CheatSheet, Keys } from "./shortcuts/cheat-sheet.js";
 import {
@@ -16,6 +17,7 @@ import {
   useResolvedShortcuts,
   useShortcut,
 } from "./shortcuts/shortcuts.js";
+import { useVaultStatus } from "./vault-status.js";
 
 export function App({ api, mac = isMac() }: { api: ApiClient | undefined; mac?: boolean }) {
   const shortcuts = useResolvedShortcuts(api);
@@ -37,15 +39,46 @@ function Shell({
   warnings: readonly ShortcutRemapWarning[];
   mac: boolean;
 }) {
+  const { i18n } = useTranslation();
   const [sheetOpen, setSheetOpen] = useState(false);
   useShortcut("help.shortcuts", () => setSheetOpen((open) => !open));
   useShortcut("dialog.close", () => setSheetOpen(false), sheetOpen);
+  useShortcut(
+    "language.switch",
+    () => {
+      if (api === undefined) return;
+      const next = i18n.language === "ar" ? "en" : "ar";
+      switchLanguage(api, i18n, next).catch((error: unknown) => console.error(error));
+    },
+    api !== undefined,
+  );
+
+  const [status, setStatus] = useVaultStatus(api);
+  // The first run starts when no vault is open, and ends only when its steps are over, so a
+  // new vault opening does not cut the projects step short.
+  const [firstRun, setFirstRun] = useState(false);
+  useEffect(() => {
+    if (status !== undefined && (status.state === "none" || status.state === "failed")) {
+      setFirstRun(true);
+    }
+  }, [status]);
+
   const help = bindings.find((b) => b.id === "help.shortcuts");
+  let page: ReactNode = null;
+  if (api !== undefined && firstRun && status !== undefined && status.state !== "unknown") {
+    page = (
+      <FirstRun api={api} status={status} onOpened={setStatus} onDone={() => setFirstRun(false)} />
+    );
+  } else if (api === undefined || status?.state === "open" || status?.state === "unknown") {
+    // Without a bridge, Home says so; with a vault open (or a status that can't be read) it
+    // is the app.
+    page = <Home api={api} warnings={warnings} />;
+  }
   return (
     <>
       {/* While the sheet is open the page behind it can't be focused or clicked. */}
       <main className="app" inert={sheetOpen}>
-        <Home api={api} warnings={warnings} />
+        {page}
         {help === undefined ? null : <ShortcutHint help={help} mac={mac} />}
       </main>
       {sheetOpen ? (
@@ -73,20 +106,11 @@ function Home({
   api: ApiClient | undefined;
   warnings: readonly ShortcutRemapWarning[];
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [line, setLine] = useState<AppInfoLine>();
   useEffect(() => {
     void loadAppInfoLine(api).then(setLine);
   }, [api]);
-  useShortcut(
-    "language.switch",
-    () => {
-      if (api === undefined) return;
-      const next = i18n.language === "ar" ? "en" : "ar";
-      switchLanguage(api, i18n, next).catch((error: unknown) => console.error(error));
-    },
-    api !== undefined,
-  );
   return (
     <>
       <h1>{t("app.name")}</h1>
