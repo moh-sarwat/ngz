@@ -2,3 +2,7 @@ NGZ
 Copyright 2026 The NGZ contributors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product bundles IBM Plex Sans Arabic (packages/ui/src/fonts/),
+Copyright © 2017 IBM Corp. with Reserved Font Name "Plex",
+licensed under the SIL Open Font License, Version 1.1 (see packages/ui/src/fonts/OFL.txt).
