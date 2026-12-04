@@ -82,14 +82,14 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
 - [x] **M1.3 Shared capture and vault service.** (ADR-0019) `ngz add`'s steps move to `captureEntry` in
       `parser` (CLI output unchanged); the main process keeps one index, current through a
       chokidar watcher, and tells the UI when the vault changes. Save timed ≤ 50 ms.
-- [ ] **M1.4 UI foundation.** i18next en + ar; UI direction follows the language; light and
+- [x] **M1.4 UI foundation.** i18next en + ar; UI direction follows the language; light and
       dark themes; 13/15/20 px on a 4 px grid; IBM Plex Sans Arabic; a check that fails on
       physical CSS properties (`margin-left` and friends). Split into two PRs; language,
       accent and digits follow ADR-0020.
   - [x] **M1.4a Language.** i18next en + ar; the language starts as the OS's and a choice is
         saved in the app's settings (`settings.get`/`settings.set`); `lang` and `dir` follow
         it; Western digits in Arabic; error messages translated, codes kept in `<bdi>`.
-  - [ ] **M1.4b Look.** Light and dark themes with the teal accent; 13/15/20 px on a 4 px
+  - [x] **M1.4b Look.** Light and dark themes with the teal accent; 13/15/20 px on a 4 px
         grid; IBM Plex Sans Arabic; the check for physical CSS properties.
 - [ ] **M1.5 Shortcut registry.** One registry; physical keys (`KeyboardEvent.code`); two-key
       sequences time out at 800 ms; typing and navigating modes; remaps from `ngz.yaml`;

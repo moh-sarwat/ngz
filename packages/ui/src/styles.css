@@ -1,14 +1,150 @@
-/* Placeholder styles; the theme, type scale and fonts arrive in M1.4. Logical properties only. */
+/*
+ * The app's look (docs/SPEC.md "Visual design", ADR-0020).
+ *
+ * - Every colour, size and space is a token below; components use the tokens, never raw values.
+ * - Light and dark themes follow the operating system. scripts/theme.test.ts checks that every text
+ *   colour meets WCAG AA (4.5:1) on every background it sits on, in both themes.
+ * - Three type sizes, 13 / 15 / 20 px. Spaces are multiples of 4 px.
+ * - Logical properties only (margin-inline-start, never margin-left), so the layout mirrors
+ *   in Arabic. scripts/physical-css.test.ts fails on a physical one.
+ */
+
+/*
+ * IBM Plex Sans Arabic (SIL Open Font License, fonts/OFL.txt), bundled so Arabic looks the
+ * same on every OS. It is used only for Arabic characters (unicode-range); Latin text uses
+ * the system's own UI font.
+ */
+@font-face {
+  font-family: "NGZ Arabic";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("./fonts/IBMPlexSansArabic-Regular.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: "NGZ Arabic";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url("./fonts/IBMPlexSansArabic-SemiBold.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+/* Light theme, and the tokens that do not change between themes. */
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+
+  /* Type */
+  --font-ui: "NGZ Arabic", system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --text-small: 13px;
+  --text-body: 15px;
+  --text-title: 20px;
+  --line-small: 20px;
+  --line-body: 24px;
+  --line-title: 28px;
+  --weight-regular: 400;
+  --weight-strong: 600;
+
+  /* Space: a 4 px grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius: 4px;
+  --radius-large: 8px;
+
+  /* Colour: neutral greys and one teal accent */
+  --bg: #ffffff;
+  --surface: #f4f4f5;
+  --border: #d4d4d8;
+  --text: #18181b;
+  --text-muted: #52525b;
+  --accent: #0f766e;
+  --on-accent: #ffffff;
+  --danger: #b42318;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #18181b;
+    --surface: #232326;
+    --border: #3f3f46;
+    --text: #ececef;
+    --text-muted: #a1a1aa;
+    --accent: #2dd4bf;
+    --on-accent: #042f2e;
+    --danger: #f97066;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+  line-height: var(--line-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 body {
   margin: 0;
 }
 
+h1 {
+  margin-block: 0 var(--space-2);
+  font-size: var(--text-title);
+  line-height: var(--line-title);
+  font-weight: var(--weight-strong);
+}
+
+p {
+  margin-block: 0 var(--space-2);
+}
+
+code,
+bdi.error-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+}
+
+a {
+  color: var(--accent);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+
 .app {
-  padding-block: 32px;
-  padding-inline: 32px;
+  padding-block: var(--space-8);
+  padding-inline: var(--space-8);
+}
+
+.version {
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-small);
+}
+
+.error {
+  color: var(--danger);
 }
