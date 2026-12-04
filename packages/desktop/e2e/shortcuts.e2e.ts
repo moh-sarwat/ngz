@@ -28,25 +28,29 @@ test.afterAll(async () => {
   await rm(userData, { recursive: true, force: true });
 });
 
-test("? opens the cheat sheet and Esc closes it", async () => {
+/** The window, loaded and in English whatever the OS language is. */
+async function englishWindow() {
   const win = await app.firstWindow();
-  // Start in English, whatever the OS language is.
   await win.evaluate(() =>
     (globalThis as unknown as Globals).ngz?.call("settings.set", { language: "en" }),
   );
   await win.reload();
   await expect(win.locator(".version")).toBeVisible();
+  return win;
+}
+
+test("? opens the cheat sheet and Esc closes it", async () => {
+  const win = await englishWindow();
   await win.keyboard.press("Shift+Slash");
   const sheet = win.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText("Go to a project");
-  await win.screenshot({ path: test.info().outputPath("cheat-sheet-en.png") });
   await win.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
 });
 
 test("after switching to Arabic the sheet is right to left, key names left to right", async () => {
-  const win = await app.firstWindow();
+  const win = await englishWindow();
   await win.keyboard.press("ControlOrMeta+Shift+KeyL");
   await expect(win.locator("html")).toHaveAttribute("dir", "rtl");
   await win.keyboard.press("Shift+Slash");
@@ -54,6 +58,6 @@ test("after switching to Arabic the sheet is right to left, key names left to ri
   await expect(sheet).toBeVisible();
   const chord = sheet.locator(".sheet-row", { hasText: "التبديل" }).locator(".chord");
   await expect(chord).toHaveAttribute("dir", "ltr");
-  await expect(chord).toHaveText("Ctrl+Shift+L");
-  await win.screenshot({ path: test.info().outputPath("cheat-sheet-ar.png") });
+  // Mod is Cmd on macOS.
+  await expect(chord).toHaveText(process.platform === "darwin" ? "Shift+Cmd+L" : "Ctrl+Shift+L");
 });
