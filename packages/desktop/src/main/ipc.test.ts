@@ -20,6 +20,7 @@ function setup(run: ApiHandlers["app.info"] = () => info) {
     "entry.capture": vi.fn(() => {
       throw new NgzError("VAULT_NOT_OPEN", "no vault is open");
     }),
+    "entry.preview": vi.fn(() => ({ people: [], tags: [], hints: [] })),
   };
   const log = vi.fn<CallContext["log"]>();
   const context: CallContext = { senderUrl: APP_ENTRY_URL, origin: APP_ORIGIN, log };
@@ -90,6 +91,19 @@ describe("handleCall", () => {
     expect(await handleCall(handlers, "entry.capture", { text: "hi" }, context)).toMatchObject({
       ok: false,
       error: { code: "VAULT_NOT_OPEN" },
+    });
+  });
+
+  it("refuses a preview whose text is not a string, or too long", async () => {
+    const { handlers, context } = setup();
+    for (const input of [{ text: 3 }, {}, { text: "x".repeat(100_001) }]) {
+      const result = await handleCall(handlers, "entry.preview", input, context);
+      expect(result).toMatchObject({ ok: false, error: { code: "API_INPUT_INVALID" } });
+    }
+    expect(handlers["entry.preview"]).not.toHaveBeenCalled();
+    expect(await handleCall(handlers, "entry.preview", { text: "" }, context)).toEqual({
+      ok: true,
+      value: { people: [], tags: [], hints: [] },
     });
   });
 

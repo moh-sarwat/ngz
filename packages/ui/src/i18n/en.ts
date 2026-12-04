@@ -22,6 +22,60 @@ export const en = {
     VAULT_FILE_EXISTS: "That's already taken.",
     other: "Something went wrong.",
   },
+  /** The capture screen, the app's home (ADR-0023). */
+  capture: {
+    title: "Capture",
+    label: "New entry",
+    placeholder: "What happened? #project !type @person ^when",
+    /** The chips under the input: what saving would set. */
+    chips: {
+      label: "What NGZ read",
+      project: "Project",
+      type: "Type",
+      person: "Person",
+      when: "When",
+      due: "Due",
+      tag: "Tag",
+      /** Read out after a chip the rules found in the words rather than a typed token. */
+      found: "(found in the words)",
+    },
+    /** Each follows the token it is about, kept as typed. */
+    hints: {
+      PROJECT_NOT_MATCHED: "names no project, or more than one. It stays in the text.",
+      TYPE_NOT_MATCHED: "names no type. It stays in the text.",
+      DATE_UNREADABLE: "isn't a date NGZ can read. It stays in the text.",
+      DUE_SECOND: "stays in the text: only the first due date counts.",
+      DUE_NO_TYPE: "stays in the text: no type is given.",
+      DUE_NOT_ON_TYPE: "stays in the text: this type has no due date.",
+      /** Before the types that have a due date, like "!a (action) or !w (waiting)". */
+      dueUse: "Use",
+      or: "or",
+      dueNone: "No type in types.yaml has one.",
+      /** Before the project suggested, like #harbor. */
+      PROJECT_SUGGESTED: "Did you mean this project? It isn't applied:",
+      /** Before the type used, like !note. */
+      TYPE_DEFAULTED: "No type given, so it's saved as",
+    },
+    warnings: {
+      PEOPLE_UNREADABLE: "people.yaml couldn't be read, so every @mention counts as a new person:",
+      PEOPLE_NOT_SAVED: "The entry is saved, but people.yaml wasn't updated:",
+      INDEX_NOT_UPDATED: "The entry is saved, but the search index wasn't updated:",
+    },
+    /** "Create project X?" (docs/SPEC.md "Learning from corrections"). */
+    newProject: {
+      /** Before the name typed after #. */
+      offer: "No project has this name. Create it?",
+      create: "Create the project and save",
+      /** Before the project's name, when no short name could be filled in. */
+      slugFor: "Short name, in English letters, for",
+      cancel: "Cancel",
+    },
+    saved: {
+      /** Before the project's #slug. */
+      inProject: "Saved in",
+      inbox: "Saved in the Inbox.",
+    },
+  },
   /** The first-run screens (docs/SPEC.md "First run", ADR-0022). */
   firstRun: {
     welcome: {
@@ -119,6 +173,7 @@ export const en = {
         acceptChips: "Accept the suggested chips",
         saveAsTyped: "Save exactly as typed, without AI",
         editLast: "Edit your last entry (input empty)",
+        createProject: "Create the project named after # and save into it",
       },
       list: {
         next: "Next item",

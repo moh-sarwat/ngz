@@ -4,7 +4,7 @@
 // translate them. Each code is stable: never renamed or reused for something else.
 import { z } from "zod";
 import { Problem } from "./errors.js";
-import { Slug } from "./primitives.js";
+import { Handle, Slug } from "./primitives.js";
 
 /** A type that has a due date, for "use !a (action) or !w (waiting)". */
 export const DueTypeRef = z.strictObject({ key: z.string().min(1), letter: z.string().min(1) });
@@ -50,3 +50,36 @@ export const CaptureWarning = z.discriminatedUnion("code", [
   z.strictObject({ code: z.literal("INDEX_NOT_UPDATED"), message: z.string() }),
 ]);
 export type CaptureWarning = z.infer<typeof CaptureWarning>;
+
+/** Whether a field was typed as a token, or found by the rules in the words. */
+const Source = z.enum(["tokens", "rules"]);
+
+/**
+ * What saving a line would do, without saving it (`entry.preview`, ADR-0023): the fields as
+ * chips, the hints, and a project to offer when `#name` names none.
+ */
+export const CapturePreview = z.strictObject({
+  project: z.strictObject({ slug: Slug, name: z.string().min(1), by: Source }).optional(),
+  /** `label` and `labelAr` from types.yaml; a system type's key stands in for both. */
+  type: z
+    .strictObject({
+      key: z.string().min(1),
+      label: z.string().min(1),
+      labelAr: z.string().min(1),
+      by: Source,
+    })
+    .optional(),
+  people: z.array(Handle),
+  tags: z.array(z.string().min(1)),
+  /** `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM` when a time was said. */
+  when: z.strictObject({ value: z.string().min(1), by: Source }).optional(),
+  /** `YYYY-MM-DD`. */
+  due: z.strictObject({ value: z.string().min(1), by: Source }).optional(),
+  hints: z.array(CaptureHint),
+  /**
+   * The name after a `#` that matches no project, when no project is set: "Create project
+   * X?". Absent for a name that matches more than one project.
+   */
+  newProject: z.string().min(1).optional(),
+});
+export type CapturePreview = z.infer<typeof CapturePreview>;

@@ -1,0 +1,373 @@
+// @vitest-environment jsdom
+// The capture screen through the whole App, with a fake bridge (ADR-0023). The previews here
+// are written by hand; the parser's own tests check what a real preview holds. Nothing here
+// uses AI: M1 capture is tokens and rules only, so this is the AI-off path.
+import {
+  type ApiEvent,
+  type ApiMethod,
+  type CapturePreview,
+  NgzError,
+  type VaultStatus,
+} from "@ngz/contracts";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { I18nextProvider } from "react-i18next";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ApiClient } from "../api/client.js";
+import { App } from "../app.js";
+import { ar } from "../i18n/ar.js";
+import { en } from "../i18n/en.js";
+import { createI18n } from "../i18n/i18n.js";
+
+afterEach(cleanup);
+
+type Answer = (input: unknown) => Promise<unknown>;
+type Answers = Partial<Record<ApiMethod, Answer>>;
+
+const OPEN: VaultStatus = { state: "open", path: "/home/u/NGZ", from: "settings" };
+const info = { version: "1.2.3", platform: "linux", sqlite: { version: "3.50.0", fts5: true } };
+const EMPTY: CapturePreview = { people: [], tags: [], hints: [] };
+
+const ATLAS: CapturePreview = {
+  project: { slug: "atlas", name: "Atlas checkout redesign", by: "tokens" },
+  type: { key: "decision", label: "Decision", labelAr: "قرار", by: "tokens" },
+  people: ["sara"],
+  tags: ["legal"],
+  when: { value: "2026-12-02T15:00", by: "tokens" },
+  hints: [],
+};
+
+/** A preview for `#Orchard …`: an unknown project, offered as a new one. */
+const orchard = (name: string): CapturePreview => ({
+  ...EMPTY,
+  hints: [
+    { code: "PROJECT_NOT_MATCHED", raw: `#${name}` },
+    { code: "TYPE_DEFAULTED", type: "note" },
+  ],
+  newProject: name,
+});
+
+const capturedIn = (project?: string) => ({
+  path: "entries/2026/12/x.md",
+  entry: { project },
+  hints: [],
+  warnings: [],
+  peopleAdded: [],
+});
+
+function client(answers: Answers) {
+  const listeners = new Map<ApiEvent, Array<(payload: unknown) => void>>();
+  const all: Answers = {
+    "app.info": async () => info,
+    "shortcuts.get": async () => ({ remaps: {} }),
+    "vault.status": async () => OPEN,
+    "entry.preview": async () => EMPTY,
+    ...answers,
+  };
+  const call = vi.fn((method: ApiMethod, input: unknown) => {
+    const answer = all[method];
+    return answer === undefined
+      ? Promise.reject(new Error(`no answer for ${method}`))
+      : answer(input);
+  });
+  const api = {
+    call,
+    on: vi.fn((event: ApiEvent, listener: (payload: unknown) => void) => {
+      listeners.set(event, [...(listeners.get(event) ?? []), listener]);
+      return () => {};
+    }),
+  } as unknown as ApiClient;
+  const emit = (event: ApiEvent, payload: unknown) => {
+    for (const l of listeners.get(event) ?? []) l(payload);
+  };
+  return { api, call, emit };
+}
+
+/** Shows the app with a vault open and waits for the capture input, focused. */
+async function show(api: ApiClient, language: "en" | "ar" = "en") {
+  const i18n = createI18n(language, document);
+  render(
+    <I18nextProvider i18n={i18n}>
+      <App api={api} mac={false} />
+    </I18nextProvider>,
+  );
+  const strings = language === "ar" ? ar : en;
+  const box = (await screen.findByLabelText(strings.capture.label)) as HTMLTextAreaElement;
+  await act(async () => {});
+  return box;
+}
+
+const type = async (box: HTMLTextAreaElement, value: string) => {
+  fireEvent.change(box, { target: { value } });
+  await act(async () => {});
+};
+const press = (on: Element, init: KeyboardEventInit) =>
+  fireEvent.keyDown(on, { key: "Enter", code: "Enter", ...init });
+const callsTo = (call: ReturnType<typeof client>["call"], method: ApiMethod) =>
+  call.mock.calls.filter(([m]) => m === method).map(([, input]) => input);
+
+describe("capture screen", () => {
+  it("opens with the cursor in the input", async () => {
+    const box = await show(client({}).api);
+    expect(document.activeElement).toBe(box);
+    expect(box.getAttribute("dir")).toBe("auto");
+  });
+
+  it("shows a chip for each field read, and marks fields found in the words", async () => {
+    const found: CapturePreview = {
+      ...ATLAS,
+      type: { key: "decision", label: "Decision", labelAr: "قرار", by: "rules" },
+    };
+    const { api, call } = client({ "entry.preview": async () => found });
+    const box = await show(api);
+    await type(box, "#atlas we decided @sara ^yesterday 3pm +legal");
+    const chips = await screen.findByRole("list", { name: en.capture.chips.label });
+    const items = [...chips.querySelectorAll("li")].map((li) => li.textContent);
+    expect(items).toEqual([
+      "Project Atlas checkout redesign",
+      `Type Decision ${en.capture.chips.found}`,
+      "Person @sara",
+      "When 2026-12-02 15:00",
+      "Tag +legal",
+    ]);
+    expect(chips.querySelector(".chip.found")?.textContent).toContain("Decision");
+    expect(callsTo(call, "entry.preview").at(-1)).toEqual({
+      text: "#atlas we decided @sara ^yesterday 3pm +legal",
+    });
+    expect(callsTo(call, "entry.capture")).toEqual([]); // a preview saves nothing
+  });
+
+  it("shows type labels in Arabic, right to left", async () => {
+    const { api } = client({ "entry.preview": async () => ATLAS });
+    const box = await show(api, "ar");
+    await type(box, "#atlas !d تقرر");
+    const chips = await screen.findByRole("list", { name: ar.capture.chips.label });
+    expect(chips.textContent).toContain("قرار");
+    expect(document.documentElement.dir).toBe("rtl");
+  });
+
+  it("drops a preview that answers after a newer one", async () => {
+    let first: (p: CapturePreview) => void = () => {};
+    const { api } = client({
+      "entry.preview": (input) =>
+        (input as { text: string }).text === "#a"
+          ? new Promise((resolve) => {
+              first = resolve;
+            })
+          : Promise.resolve(ATLAS),
+    });
+    const box = await show(api);
+    await type(box, "#a");
+    await type(box, "#atlas");
+    await screen.findByText("Atlas checkout redesign");
+    await act(async () => first({ ...EMPTY, tags: ["stale"] }));
+    expect(screen.queryByText("+stale")).toBeNull();
+    expect(screen.getByText("Atlas checkout redesign")).toBeTruthy();
+  });
+
+  it("dashes the border when something typed isn't understood", async () => {
+    const { api } = client({
+      "entry.preview": async () => ({
+        ...EMPTY,
+        hints: [{ code: "TYPE_NOT_MATCHED", raw: "!zz" }],
+      }),
+    });
+    const box = await show(api);
+    expect(box.dataset.attention).toBeUndefined();
+    await type(box, "!zz hi");
+    await waitFor(() => expect(box.dataset.attention).toBe("true"));
+    // A token reads left to right, also in Arabic.
+    expect(screen.getByText("!zz").getAttribute("dir")).toBe("ltr");
+    expect(screen.getByText("!zz").closest("li")?.textContent).toBe(
+      `!zz ${en.capture.hints.TYPE_NOT_MATCHED}`,
+    );
+  });
+
+  it("saves on Enter, empties the input and says where the entry went", async () => {
+    const { api, call } = client({ "entry.capture": async () => capturedIn("atlas") });
+    const box = await show(api);
+    await type(box, "#atlas !d go");
+    press(box, {});
+    expect(await screen.findByRole("status")).toHaveProperty(
+      "textContent",
+      `${en.capture.saved.inProject} #atlas`,
+    );
+    expect(callsTo(call, "entry.capture")).toEqual([{ text: "#atlas !d go" }]);
+    expect(box.value).toBe("");
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("says when an entry went to the Inbox, with what the save hinted", async () => {
+    const { api } = client({
+      "entry.capture": async () => ({
+        ...capturedIn(undefined),
+        hints: [{ code: "PROJECT_SUGGESTED", project: "harbor" }],
+      }),
+    });
+    const box = await show(api);
+    await type(box, "harbour call");
+    press(box, {});
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toContain(en.capture.saved.inbox);
+    expect(status.textContent).toContain("#harbor");
+  });
+
+  it("saves with Tab and Ctrl+Enter too, until the AI exists", async () => {
+    const { api, call } = client({ "entry.capture": async () => capturedIn() });
+    const box = await show(api);
+    await type(box, "one");
+    press(box, { key: "Tab", code: "Tab" });
+    await waitFor(() => expect(box.value).toBe(""));
+    await type(box, "two");
+    press(box, { ctrlKey: true });
+    await waitFor(() => expect(callsTo(call, "entry.capture")).toHaveLength(2));
+  });
+
+  it("leaves Shift+Enter to the input for a new line, and doesn't save empty text", async () => {
+    const { api, call } = client({});
+    const box = await show(api);
+    await type(box, "first line");
+    expect(press(box, { shiftKey: true })).toBe(true); // not prevented: the newline goes in
+    await type(box, "   ");
+    press(box, {});
+    await act(async () => {});
+    expect(callsTo(call, "entry.capture")).toEqual([]);
+  });
+
+  it("keeps the text and shows the error code when saving fails", async () => {
+    const { api } = client({
+      "entry.capture": async () => {
+        throw new NgzError("VAULT_WRITE_FAILED", "disk full");
+      },
+    });
+    const box = await show(api);
+    await type(box, "keep me");
+    press(box, {});
+    expect((await screen.findByRole("alert")).textContent).toContain("VAULT_WRITE_FAILED");
+    expect(box.value).toBe("keep me");
+  });
+
+  it("reads the line again when the vault changes", async () => {
+    let preview = orchard("Orchard");
+    const { api, emit } = client({ "entry.preview": async () => preview });
+    const box = await show(api);
+    await type(box, "#Orchard kickoff");
+    await screen.findByText(en.capture.newProject.offer, { exact: false });
+    preview = { ...EMPTY, project: { slug: "orchard", name: "Orchard", by: "tokens" } };
+    await act(async () => emit("vault.changed", { paths: ["projects/orchard.md"] }));
+    await waitFor(() =>
+      expect(screen.queryByText(en.capture.newProject.offer, { exact: false })).toBeNull(),
+    );
+    expect(screen.getByText("Orchard")).toBeTruthy();
+  });
+});
+
+describe("Create project X?", () => {
+  it("offers a #name that names no project, instead of the hint about it", async () => {
+    const { api } = client({ "entry.preview": async () => orchard("Orchard") });
+    const box = await show(api);
+    await type(box, "#Orchard kickoff");
+    const offer = await screen.findByText(en.capture.newProject.offer, { exact: false });
+    expect(offer.textContent).toContain("Orchard");
+    expect(screen.queryByText(en.capture.hints.PROJECT_NOT_MATCHED, { exact: false })).toBeNull();
+    expect(screen.getByText(en.capture.hints.TYPE_DEFAULTED, { exact: false })).toBeTruthy();
+  });
+
+  it("creates the project with Alt+Enter, then saves the line into it", async () => {
+    const { api, call } = client({
+      "entry.preview": async () => orchard("Orchard"),
+      "project.add": async () => ({ path: "projects/orchard.md", project: {} }),
+      "entry.capture": async () => capturedIn("orchard"),
+    });
+    const box = await show(api);
+    await type(box, "#Orchard kickoff");
+    await screen.findByText(en.capture.newProject.offer, { exact: false });
+    press(box, { altKey: true });
+    expect((await screen.findByRole("status")).textContent).toContain("#orchard");
+    const order = call.mock.calls.map(([m]) => m).filter((m) => m !== "entry.preview");
+    expect(order.slice(-2)).toEqual(["project.add", "entry.capture"]);
+    expect(callsTo(call, "project.add")).toEqual([{ slug: "orchard", name: "Orchard" }]);
+    expect(callsTo(call, "entry.capture")).toEqual([{ text: "#Orchard kickoff" }]);
+  });
+
+  it("never creates a project on plain Enter: the line is saved as typed", async () => {
+    const { api, call } = client({
+      "entry.preview": async () => orchard("Orchard"),
+      "entry.capture": async () => capturedIn(),
+    });
+    const box = await show(api);
+    await type(box, "#Orchard kickoff");
+    await screen.findByText(en.capture.newProject.offer, { exact: false });
+    press(box, {});
+    await screen.findByRole("status");
+    expect(callsTo(call, "project.add")).toEqual([]);
+  });
+
+  it("does nothing on Alt+Enter when there's no offer", async () => {
+    const { api, call } = client({ "entry.preview": async () => ATLAS });
+    const box = await show(api);
+    await type(box, "#atlas hi");
+    expect(press(box, { altKey: true })).toBe(true);
+    await act(async () => {});
+    expect(callsTo(call, "project.add")).toEqual([]);
+    expect(callsTo(call, "entry.capture")).toEqual([]);
+  });
+
+  it("asks for a short name for an Arabic name; Enter creates and saves", async () => {
+    const { api, call } = client({
+      "entry.preview": async () => orchard("بستان"),
+      "project.add": async () => ({ path: "projects/bustan.md", project: {} }),
+      "entry.capture": async () => capturedIn("bustan"),
+    });
+    const box = await show(api);
+    await type(box, "#بستان بدأنا");
+    await screen.findByText(en.capture.newProject.offer, { exact: false });
+    press(box, { altKey: true });
+    const slug = (await screen.findByLabelText(en.capture.newProject.slugFor, {
+      exact: false,
+    })) as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(slug));
+    expect(callsTo(call, "project.add")).toEqual([]);
+    press(slug, {}); // empty: nothing happens
+    fireEvent.change(slug, { target: { value: "Bad Slug" } });
+    expect(screen.getByText(en.firstRun.projects.slugRule)).toBeTruthy();
+    press(slug, {});
+    fireEvent.change(slug, { target: { value: "bustan" } });
+    press(slug, {});
+    expect((await screen.findByRole("status")).textContent).toContain("#bustan");
+    expect(callsTo(call, "project.add")).toEqual([{ slug: "bustan", name: "بستان" }]);
+    expect(callsTo(call, "entry.capture")).toEqual([{ text: "#بستان بدأنا" }]);
+  });
+
+  it("Esc cancels the short name and goes back to the line, creating nothing", async () => {
+    const { api, call } = client({ "entry.preview": async () => orchard("بستان") });
+    const box = await show(api);
+    await type(box, "#بستان بدأنا");
+    await screen.findByText(en.capture.newProject.offer, { exact: false });
+    press(box, { altKey: true });
+    const slug = await screen.findByLabelText(en.capture.newProject.slugFor, { exact: false });
+    press(slug, { key: "Escape", code: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    expect(box.value).toBe("#بستان بدأنا");
+    expect(callsTo(call, "project.add")).toEqual([]);
+  });
+
+  it("asks for another short name when the one filled in is taken", async () => {
+    const { api, call } = client({
+      "entry.preview": async () => orchard("Orchard"),
+      "project.add": async () => {
+        throw new NgzError("VAULT_FILE_EXISTS", "projects/orchard.md exists");
+      },
+    });
+    const box = await show(api);
+    await type(box, "#Orchard kickoff");
+    await screen.findByText(en.capture.newProject.offer, { exact: false });
+    press(box, { altKey: true });
+    expect((await screen.findByRole("alert")).textContent).toContain(en.errors.VAULT_FILE_EXISTS);
+    const slug = screen.getByLabelText(en.capture.newProject.slugFor, {
+      exact: false,
+    }) as HTMLInputElement;
+    expect(slug.value).toBe("orchard");
+    expect(callsTo(call, "entry.capture")).toEqual([]);
+    expect(box.value).toBe("#Orchard kickoff");
+  });
+});

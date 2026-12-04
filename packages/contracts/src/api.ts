@@ -3,7 +3,7 @@
 // renderer validates outputs and event payloads, so both ends check what crosses the bridge.
 import { z } from "zod";
 import { UiLanguage } from "./app-settings.js";
-import { CaptureHint, CaptureWarning } from "./capture.js";
+import { CaptureHint, CapturePreview, CaptureWarning } from "./capture.js";
 import { EntryFrontmatter } from "./entry.js";
 import { NgzErrorCode } from "./errors.js";
 import { Handle, Slug } from "./primitives.js";
@@ -109,6 +109,15 @@ export const apiCalls = {
       /** Handles added to people.yaml by this save. */
       peopleAdded: z.array(Handle),
     }),
+  },
+  /**
+   * What `entry.capture` would do with this text, without saving anything (ADR-0023): the
+   * chips, the hints and the project to offer. Asked on every keystroke; text with nothing
+   * but spaces gives an empty preview.
+   */
+  "entry.preview": {
+    input: z.strictObject({ text: z.string().max(100_000) }),
+    output: CapturePreview,
   },
 } as const;
 

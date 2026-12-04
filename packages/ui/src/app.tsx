@@ -1,6 +1,6 @@
-// The app's root. With no vault open it shows the first run (ADR-0022); with one, a
-// placeholder until the screens arrive, which asks the main process for the app's version and
-// says what failed, with the error code. Every string comes from i18next (CLAUDE.md hard rule 7). The shortcut
+// The app's root. With no vault open it shows the first run (ADR-0022); with one, the capture
+// screen (ADR-0023) under a header with the app's version, which says what failed, with the
+// error code. Every string comes from i18next (CLAUDE.md hard rule 7). The shortcut
 // provider wraps everything, so every screen can handle keys (ADR-0021); `?` opens the
 // cheat sheet over the page.
 import type { ShortcutBinding, ShortcutRemapWarning } from "@ngz/contracts";
@@ -8,6 +8,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "./api/client.js";
 import { type AppInfoLine, loadAppInfoLine } from "./app-info.js";
+import { CaptureScreen } from "./capture/capture-screen.js";
 import { FirstRun } from "./first-run/first-run.js";
 import { switchLanguage } from "./i18n/i18n.js";
 import { CheatSheet, Keys } from "./shortcuts/cheat-sheet.js";
@@ -72,7 +73,7 @@ function Shell({
   } else if (api === undefined || status?.state === "open" || status?.state === "unknown") {
     // Without a bridge, Home says so; with a vault open (or a status that can't be read) it
     // is the app.
-    page = <Home api={api} warnings={warnings} />;
+    page = <Home api={api} warnings={warnings} vaultOpen={status?.state === "open"} />;
   }
   return (
     <>
@@ -102,9 +103,11 @@ function ShortcutHint({ help, mac }: { help: ShortcutBinding; mac: boolean }) {
 function Home({
   api,
   warnings,
+  vaultOpen,
 }: {
   api: ApiClient | undefined;
   warnings: readonly ShortcutRemapWarning[];
+  vaultOpen: boolean;
 }) {
   const { t } = useTranslation();
   const [line, setLine] = useState<AppInfoLine>();
@@ -130,6 +133,7 @@ function Home({
         </p>
       ) : null}
       {warnings.length > 0 ? <RemapWarnings warnings={warnings} /> : null}
+      {api !== undefined && vaultOpen ? <CaptureScreen api={api} /> : null}
     </>
   );
 }

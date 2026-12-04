@@ -43,6 +43,7 @@ shortcuts:
 | New line | `Shift+Enter` | `entry.newLine` |
 | Accept the suggested chips | `Tab` | `entry.acceptChips` |
 | Save exactly as typed, without AI | `Mod+Enter` | `entry.saveAsTyped` |
+| Create the project named after # and save into it | `Alt+Enter` | `entry.createProject` |
 | Edit your last entry (input empty) | `Up` | `entry.editLast` |
 | Leave the input | `Esc` | `input.leave` |
 

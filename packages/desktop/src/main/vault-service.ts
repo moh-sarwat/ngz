@@ -3,7 +3,7 @@
 // with plain Node; index.ts connects `onChanged` to the windows.
 import type { ApiInput, ApiOutput, CaptureWarning, ProjectFrontmatter } from "@ngz/contracts";
 import { createProject, VaultIndex, type VaultWatcher, watchVault } from "@ngz/core";
-import { type CaptureVault, captureEntry, loadCaptureVault } from "@ngz/parser";
+import { type CaptureVault, captureEntry, loadCaptureVault, previewEntry } from "@ngz/parser";
 
 export interface VaultServiceOptions {
   readonly vault: string;
@@ -85,6 +85,11 @@ export class VaultService {
       warnings,
       peopleAdded: saved.peopleAdded,
     };
+  }
+
+  /** What `capture` would do with `text`, saving nothing (ADR-0023). */
+  preview(text: string, now?: Date): ApiOutput<"entry.preview"> {
+    return previewEntry(this.context, text, now);
   }
 
   /**

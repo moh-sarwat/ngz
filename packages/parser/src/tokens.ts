@@ -35,6 +35,11 @@ export interface Token {
    * ambiguous, or the date unreadable.
    */
   value?: string;
+  /**
+   * For `#` and `!`: the name matched more than one project or type, so it names none. An
+   * unknown name may be a new project (ADR-0023); an ambiguous one is not.
+   */
+  ambiguous?: true;
   /** The date read, for `^` and `due:`. */
   date?: LocalDate;
   /**
@@ -165,7 +170,8 @@ function readToken(text: string, i: number, r: Resolvers): Omit<Token, "used"> |
       return value === undefined ? undefined : { kind: "person", ...base, value };
     }
     const kind = sigil === "#" ? "project" : "type";
-    const value = (sigil === "#" ? r.projects : r.types).get(nameKey(name)) ?? undefined;
+    const value = (sigil === "#" ? r.projects : r.types).get(nameKey(name));
+    if (value === null) return { kind, ...base, ambiguous: true };
     return value === undefined ? { kind, ...base } : { kind, ...base, value };
   }
   if (sigil === "+") {
