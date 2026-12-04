@@ -49,7 +49,9 @@ afterEach(async () => {
   await rm(vault, { recursive: true, force: true });
 });
 
-describe("watchVault", () => {
+// Each wait below may take up to 5 s, and a test can wait more than once; the default 5 s for the
+// whole test was too short on slow CI runners (macOS).
+describe("watchVault", { timeout: 15_000 }, () => {
   it("reports files added, changed and removed, from the vault root with /", async () => {
     await write("entries/2026/12/a.md", "one");
     await start();
@@ -118,7 +120,10 @@ describe("watchVault", () => {
       if (paths.includes("entries/bad.md")) throw new Error("boom");
     });
     await write("entries/bad.md");
-    await waitFor(() => expect(errors).toHaveLength(1));
+    // macOS can report one write twice (added, then changed), each time in its own batch, so
+    // onChange may fail more than once. Waiting for exactly one error could then wait forever.
+    await waitFor(() => expect(errors.length).toBeGreaterThan(0));
+    expect(errors.every((e) => e instanceof Error && e.message === "boom")).toBe(true);
     await write("entries/good.md");
     await waitFor(() => expect(seen()).toContain("entries/good.md"));
   });
