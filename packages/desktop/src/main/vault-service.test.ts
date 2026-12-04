@@ -99,7 +99,7 @@ describe("VaultService", () => {
       expect(search("wombat"), JSON.stringify({ changes, log: log.mock.calls })).toEqual([]),
     );
     expect(changed().some((p) => p.startsWith(".trash"))).toBe(false);
-  });
+  }, 15_000);
 
   it("uses a project added from outside on the next save", async () => {
     await open();

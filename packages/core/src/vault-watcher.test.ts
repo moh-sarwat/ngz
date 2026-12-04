@@ -28,7 +28,11 @@ async function start(onChange?: (paths: string[]) => void | Promise<void>): Prom
   });
 }
 
-const seen = () => [...new Set(batches.flat())].sort();
+/**
+ * Every path reported so far, but ngz.yaml: each test writes it just before watching, and
+ * macOS can still report it a moment later.
+ */
+const seen = () => [...new Set(batches.flat())].filter((p) => p !== "ngz.yaml").sort();
 const waitFor = (check: () => void) => vi.waitFor(check, { timeout: 5000, interval: 25 });
 
 beforeEach(async () => {
