@@ -124,6 +124,87 @@ describe("App shortcuts", () => {
     ]);
   });
 
+  // `?` is Shift and the / key. On an Arabic layout that key types "؟"; only its position counts.
+  const pressQuestionMark = () =>
+    fireEvent.keyDown(window, { code: "Slash", key: "؟", shiftKey: true });
+
+  it.each([
+    ["en", en],
+    ["ar", ar],
+  ] as const)("opens the cheat sheet with ?, in %s", async (lng, s) => {
+    show(lng, working().api);
+    await screen.findByText("1.2.3");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    pressQuestionMark();
+    const sheet = await screen.findByRole("dialog", { name: s.shortcuts.sheet.title });
+    expect(sheet.textContent).toContain(s.shortcuts.actions.go.project);
+    expect(sheet.textContent).toContain(s.shortcuts.where.input);
+    // Keys keep their English names, read left to right, in both languages.
+    const row = [...sheet.querySelectorAll(".sheet-row")].find((r) =>
+      r.textContent?.includes(s.shortcuts.actions.language.switch),
+    );
+    expect([...(row?.querySelectorAll("kbd") ?? [])].map((k) => k.textContent)).toEqual([
+      "Ctrl",
+      "Shift",
+      "L",
+    ]);
+    expect(row?.querySelector(".chord")?.getAttribute("dir")).toBe("ltr");
+    // Focus moves into the sheet, and the page behind can't be reached.
+    expect(document.activeElement?.textContent).toContain(s.shortcuts.sheet.close);
+    expect(document.querySelector("main")?.hasAttribute("inert")).toBe(true);
+  });
+
+  it("closes the cheat sheet with Esc, with ? again, and with the Close button", async () => {
+    show("en", working().api);
+    await screen.findByText("1.2.3");
+    pressQuestionMark();
+    await screen.findByRole("dialog");
+    fireEvent.keyDown(document.activeElement ?? window, { code: "Escape", key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.querySelector("main")?.hasAttribute("inert")).toBe(false);
+    pressQuestionMark();
+    await screen.findByRole("dialog");
+    pressQuestionMark();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    pressQuestionMark();
+    fireEvent.click(await screen.findByRole("button", { name: /Close/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shows Cmd on a Mac", async () => {
+    const i18n = createI18n("en", document);
+    render(
+      <I18nextProvider i18n={i18n}>
+        <App api={working().api} mac={true} />
+      </I18nextProvider>,
+    );
+    await screen.findByText("1.2.3");
+    pressQuestionMark();
+    const sheet = await screen.findByRole("dialog");
+    const row = [...sheet.querySelectorAll(".sheet-row")].find((r) =>
+      r.textContent?.includes(en.shortcuts.actions.palette.open),
+    );
+    expect(row?.querySelector(".chord")?.textContent).toBe("Cmd+K");
+  });
+
+  it("shows keys changed in ngz.yaml, and opens with a remapped key", async () => {
+    const { api } = working({
+      "shortcuts.get": async () => ({ remaps: { "help.shortcuts": "F1", "go.project": "G O" } }),
+    });
+    show("en", api);
+    await screen.findByText("1.2.3");
+    await waitFor(() => expect(screen.getByText("F1")).toBeTruthy()); // the hint uses the new key
+    pressQuestionMark();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyDown(window, { code: "F1", key: "F1" });
+    const sheet = await screen.findByRole("dialog");
+    const row = [...sheet.querySelectorAll(".sheet-row")].find((r) =>
+      r.textContent?.includes(en.shortcuts.actions.go.project),
+    );
+    expect(row?.textContent).toContain(`G ${en.shortcuts.sheet.thenWord} O`);
+    expect(row?.textContent).toContain(en.shortcuts.sheet.remapped);
+  });
+
   it("reads the remaps again when ngz.yaml changes", async () => {
     let remaps: Record<string, string> = {};
     const { api, emit } = working({ "shortcuts.get": async () => ({ remaps }) });
