@@ -95,7 +95,9 @@ describe("VaultService", () => {
     const saved = await (await open()).capture("!n wombat census", now);
     await mkdir(join(vault, ".trash/entries"), { recursive: true });
     await rename(join(vault, saved.path), join(vault, ".trash/entries/x.md"));
-    await waitFor(() => expect(search("wombat")).toEqual([]));
+    await waitFor(() =>
+      expect(search("wombat"), JSON.stringify({ changes, log: log.mock.calls })).toEqual([]),
+    );
     expect(changed().some((p) => p.startsWith(".trash"))).toBe(false);
   });
 

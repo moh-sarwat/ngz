@@ -61,6 +61,8 @@ describe("watchVault", () => {
 
   it("does not report files that were there before it started", async () => {
     await write("entries/old.md");
+    // macOS can report a file written a moment before watching began; give it time to pass.
+    await new Promise((r) => setTimeout(r, 1000));
     await start();
     await write("people.yaml", "[]\n");
     await waitFor(() => expect(seen()).toContain("people.yaml"));
