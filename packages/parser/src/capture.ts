@@ -1,0 +1,183 @@
+// Saving one typed line (docs/SPEC.md "Capture & parsing"), shared by `ngz add` and the app:
+// parse it with tokens and rules (no AI), save it as an entry, then add new @people to
+// people.yaml. The entry is saved first; anything that fails after that comes back as a
+// warning, never by losing the entry (hard rule 3). Updating the index is left to the caller:
+// the CLI opens it for one save, the app keeps it open.
+import {
+  type CaptureHint,
+  type CaptureWarning,
+  type DueTypeRef,
+  type EntryFrontmatter,
+  type EntrySource,
+  NgzError,
+  type Problem,
+  resolveVaultConfig,
+} from "@ngz/contracts";
+import {
+  addPeople,
+  createEntry,
+  readPeople,
+  readProjects,
+  readTypes,
+  readVaultConfig,
+} from "@ngz/core";
+import { ulid } from "ulid";
+import { occurredTimestamp } from "./dates.js";
+import { createParser, type ParseResult } from "./pipeline.js";
+
+/** The type saved when nothing typed or found gives one, with the AI off (ADR-0013). */
+export const FALLBACK_TYPE = "note";
+
+/** What saving needs from the vault, read once and reused for every line. */
+export interface CaptureVault {
+  readonly vault: string;
+  readonly parse: (input: string, now?: Date) => ParseResult;
+  /** Types with a due date, for the hint on a `due:` that was not used. */
+  readonly dueTypes: readonly DueTypeRef[];
+  /** Handles already in people.yaml. */
+  readonly knownPeople: ReadonlySet<string>;
+  /** Found while reading, e.g. people.yaml did not parse. */
+  readonly warnings: readonly CaptureWarning[];
+}
+
+/**
+ * Reads ngz.yaml, types.yaml, people.yaml and the projects. Throws `VAULT_FILE_INVALID`
+ * when ngz.yaml or types.yaml cannot be used, since nothing can be saved safely without them.
+ */
+export async function loadCaptureVault(vault: string): Promise<CaptureVault> {
+  const [config, types, people, projects] = await Promise.all([
+    readVaultConfig(vault),
+    readTypes(vault),
+    readPeople(vault),
+    readProjects(vault),
+  ]);
+  if (!config.ok) throw cannotSave(config.problem);
+  if (!types.ok) throw cannotSave(types.problem);
+  const listed = people.ok ? people.file.data : [];
+  return {
+    vault,
+    parse: createParser({
+      projects: projects.projects.map((p) => p.data),
+      types: types.file.data,
+      people: listed,
+      locale: resolveVaultConfig(config.file.data).locale,
+    }),
+    dueTypes: types.file.data
+      .filter((t) => t.fields?.includes("due"))
+      .map((t) => ({ key: t.key, letter: t.letter })),
+    knownPeople: new Set(listed.map((p) => p.handle)),
+    warnings: people.ok ? [] : [{ code: "PEOPLE_UNREADABLE", problem: people.problem }],
+  };
+}
+
+export interface CaptureOptions {
+  /** How the line came in: `cli` from `ngz add`, `typed` from the app's capture box. */
+  readonly source: EntrySource;
+  readonly now?: Date | undefined;
+}
+
+export interface Captured {
+  /** Where the entry was saved, from the vault root with `/` separators. */
+  readonly path: string;
+  readonly entry: EntryFrontmatter;
+  readonly parse: ParseResult;
+  readonly hints: CaptureHint[];
+  /** Handles added to people.yaml. */
+  readonly peopleAdded: string[];
+  /** What went wrong after the save (the vault's own warnings are on `CaptureVault`). */
+  readonly warnings: CaptureWarning[];
+}
+
+/** Saves one line. Throws only if the entry itself could not be saved. */
+export async function captureEntry(
+  vault: CaptureVault,
+  input: string,
+  options: CaptureOptions,
+): Promise<Captured> {
+  const line = input.trim();
+  if (line === "") throw new NgzError("VAULT_DATA_INVALID", "there is no text to save");
+  const now = options.now ?? new Date();
+  const result = vault.parse(line, now);
+
+  const created = occurredTimestamp({ date: localDate(now) }, now);
+  const entry: EntryFrontmatter = {
+    v: 1,
+    id: ulid(now.getTime()),
+    type: result.type ?? FALLBACK_TYPE,
+    project: result.project,
+    occurred: result.when === undefined ? created : occurredTimestamp(result.when, now),
+    created,
+    people: result.people,
+    owner: result.owner,
+    due: result.due,
+    tags: result.tags,
+    source: options.source,
+    // Reviewed only when every field set was typed as a token, the type included.
+    parse: { by: result.by, reviewed: result.by === "tokens" && result.type !== undefined },
+  };
+  const saved = await createEntry(vault.vault, entry, `${result.text}\n`);
+
+  const warnings: CaptureWarning[] = [];
+  let peopleAdded: string[] = [];
+  const fresh = result.people.filter((h) => !vault.knownPeople.has(h));
+  if (fresh.length > 0) {
+    try {
+      peopleAdded = await addPeople(vault.vault, fresh);
+    } catch (error) {
+      warnings.push({ code: "PEOPLE_NOT_SAVED", message: message(error) });
+    }
+  }
+  return {
+    path: saved.path,
+    entry: saved.data,
+    parse: result,
+    hints: captureHints(result, vault.dueTypes),
+    peopleAdded,
+    warnings,
+  };
+}
+
+/** What the user may want to fix: names not known, a near miss, a type left to the default. */
+export function captureHints(result: ParseResult, dueTypes: readonly DueTypeRef[]): CaptureHint[] {
+  const hints: CaptureHint[] = [];
+  for (const token of result.tokens) {
+    if (token.used) continue;
+    const raw = token.raw;
+    if (token.kind === "project" && token.value === undefined) {
+      hints.push({ code: "PROJECT_NOT_MATCHED", raw });
+    } else if (token.kind === "type" && token.value === undefined) {
+      hints.push({ code: "TYPE_NOT_MATCHED", raw });
+    } else if ((token.kind === "when" || token.kind === "due") && token.date === undefined) {
+      hints.push({ code: "DATE_UNREADABLE", raw });
+    } else if (token.kind === "due") {
+      // A readable `due:` not used: a second one, or a type without a due date (ADR-0016).
+      if (result.due !== undefined) hints.push({ code: "DUE_SECOND", raw });
+      else if (result.type === undefined) {
+        hints.push({ code: "DUE_NO_TYPE", raw, dueTypes: [...dueTypes] });
+      } else {
+        hints.push({ code: "DUE_NOT_ON_TYPE", raw, type: result.type, dueTypes: [...dueTypes] });
+      }
+    }
+  }
+  if (result.suggestion !== undefined) {
+    hints.push({ code: "PROJECT_SUGGESTED", project: result.suggestion });
+  }
+  if (result.type === undefined) hints.push({ code: "TYPE_DEFAULTED", type: FALLBACK_TYPE });
+  return hints;
+}
+
+function cannotSave(problem: Problem): NgzError {
+  return new NgzError(
+    "VAULT_FILE_INVALID",
+    `${problem.path}: ${problem.message}; nothing was saved`,
+  );
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function localDate(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}

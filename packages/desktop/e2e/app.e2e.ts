@@ -1,6 +1,6 @@
 // Launches the built app (out/) once and checks the window is up and locked down.
 // Run with `pnpm e2e`, which builds first.
-import { mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ElectronApplication, _electron as electron, expect, test } from "@playwright/test";
@@ -9,19 +9,29 @@ const mainScript = join(import.meta.dirname, "..", "out", "main", "index.js");
 
 let app: ElectronApplication;
 let userData: string;
+let vault: string;
 
 test.beforeAll(async () => {
   userData = await mkdtemp(join(tmpdir(), "ngz-e2e-"));
+  // The app opens the vault named by NGZ_VAULT: a temp copy of the example, never a real one.
+  vault = await mkdtemp(join(tmpdir(), "ngz-e2e-vault-"));
+  await cp(join(import.meta.dirname, "..", "..", "..", "examples", "vault"), vault, {
+    recursive: true,
+  });
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && key !== "ELECTRON_RENDERER_URL") env[key] = value;
   }
-  app = await electron.launch({ args: [mainScript], env: { ...env, NGZ_USER_DATA_DIR: userData } });
+  app = await electron.launch({
+    args: [mainScript],
+    env: { ...env, NGZ_USER_DATA_DIR: userData, NGZ_VAULT: vault },
+  });
 });
 
 test.afterAll(async () => {
   await app?.close();
   await rm(userData, { recursive: true, force: true });
+  await rm(vault, { recursive: true, force: true });
 });
 
 test("opens one window showing the UI from the app scheme", async () => {
@@ -191,4 +201,60 @@ test("popups and navigation away from the app are refused", async () => {
   await win.waitForTimeout(300);
   expect(win.url()).toBe("ngz-app://app/index.html");
   expect(app.windows()).toHaveLength(1);
+});
+
+type Page = Awaited<ReturnType<ElectronApplication["firstWindow"]>>;
+
+/** Starts recording vault.changed events in the page, from now on. */
+async function recordChanges(win: Page): Promise<void> {
+  await win.evaluate(() => {
+    const g = globalThis as unknown as BridgeWindow;
+    g.ngzEvents = [];
+    g.ngz?.on("vault.changed", (payload) => g.ngzEvents?.push(payload));
+  });
+}
+
+/** Every path in the vault.changed events recorded so far. The watcher may group several. */
+function changedPaths(win: Page): Promise<string[]> {
+  return win.evaluate(() =>
+    ((globalThis as unknown as BridgeWindow).ngzEvents ?? []).flatMap(
+      (e) => (e as { paths: string[] }).paths,
+    ),
+  );
+}
+
+test("a captured line is on disk when the call returns, and the UI hears of it", async () => {
+  const win = await app.firstWindow();
+  await recordChanges(win);
+  const result = await win.evaluate(() =>
+    (globalThis as unknown as BridgeWindow).ngz?.call("entry.capture", {
+      text: "#atlas !n e2e capture check",
+    }),
+  );
+  expect(result).toMatchObject({ ok: true, value: { entry: { type: "note", project: "atlas" } } });
+  const path = (result as { value: { path: string } }).value.path;
+  expect(await readFile(join(vault, path), "utf8")).toContain("e2e capture check");
+  await expect.poll(() => changedPaths(win)).toContain(path);
+});
+
+test("a file written by another program reaches the UI as vault.changed", async () => {
+  const win = await app.firstWindow();
+  await recordChanges(win);
+  const path = "entries/2026/12/2026-12-03T1200_note_01JECCCCCC.md";
+  await writeFile(
+    join(vault, path),
+    [
+      "---",
+      "v: 1",
+      "id: 01JECCCCCC0000000000000000",
+      "type: note",
+      "occurred: 2026-12-03T12:00:00+02:00",
+      "created: 2026-12-03T12:00:00+02:00",
+      "source: cli",
+      "---",
+      "from outside",
+      "",
+    ].join("\n"),
+  );
+  await expect.poll(() => changedPaths(win), { timeout: 10_000 }).toContain(path);
 });

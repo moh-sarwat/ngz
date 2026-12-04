@@ -17,8 +17,7 @@
     "@ngz/contracts": "workspace:*",
     "@ngz/core": "workspace:*",
     "@ngz/parser": "workspace:*",
-    "better-sqlite3": "13.2.0",
-    "ulid": "3.0.2"
+    "better-sqlite3": "13.2.0"
   },
   "devDependencies": {
     "vite": "8.4.1"

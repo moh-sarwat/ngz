@@ -6,7 +6,12 @@ import { APP_ENTRY_URL, APP_ORIGIN } from "./security.js";
 const info = { version: "1.2.3", platform: "linux", sqlite: { version: "3.50.0", fts5: true } };
 
 function setup(run: ApiHandlers["app.info"] = () => info) {
-  const handlers: ApiHandlers = { "app.info": vi.fn(run) };
+  const handlers: ApiHandlers = {
+    "app.info": vi.fn(run),
+    "entry.capture": vi.fn(() => {
+      throw new NgzError("VAULT_NOT_OPEN", "no vault is open");
+    }),
+  };
   const log = vi.fn<CallContext["log"]>();
   const context: CallContext = { senderUrl: APP_ENTRY_URL, origin: APP_ORIGIN, log };
   return { handlers, log, context };
@@ -64,6 +69,19 @@ describe("handleCall", () => {
       error: { code: "VAULT_NOT_FOUND", message: "no ngz.yaml" },
     });
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it("refuses to capture a line with no text, without reaching the vault", async () => {
+    const { handlers, context } = setup();
+    for (const input of [{ text: "" }, { text: " \n\t" }, { text: 3 }, {}]) {
+      const result = await handleCall(handlers, "entry.capture", input, context);
+      expect(result).toMatchObject({ ok: false, error: { code: "API_INPUT_INVALID" } });
+    }
+    expect(handlers["entry.capture"]).not.toHaveBeenCalled();
+    expect(await handleCall(handlers, "entry.capture", { text: "hi" }, context)).toMatchObject({
+      ok: false,
+      error: { code: "VAULT_NOT_OPEN" },
+    });
   });
 
   it("logs an unexpected error and returns API_FAILED without its details", async () => {

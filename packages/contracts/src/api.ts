@@ -2,7 +2,10 @@
 // each defined once as zod schemas (docs/SPEC.md §3). The main process validates inputs, the
 // renderer validates outputs and event payloads, so both ends check what crosses the bridge.
 import { z } from "zod";
+import { CaptureHint, CaptureWarning } from "./capture.js";
+import { EntryFrontmatter } from "./entry.js";
 import { NgzErrorCode } from "./errors.js";
+import { Handle } from "./primitives.js";
 
 /** The calls. Names are `area.verb`; inputs are always objects so fields can be added later. */
 export const apiCalls = {
@@ -18,11 +21,30 @@ export const apiCalls = {
       sqlite: z.strictObject({ version: z.string().min(1), fts5: z.boolean() }),
     }),
   },
+  /**
+   * Saves one typed line as an entry, as `ngz add` does: tokens and rules, no AI. The entry
+   * is on disk when this returns; hints and warnings never mean it was not saved.
+   */
+  "entry.capture": {
+    input: z.strictObject({
+      /** The line as typed. Must hold something besides spaces. */
+      text: z.string().refine((t) => t.trim() !== "", "there is no text to save"),
+    }),
+    output: z.strictObject({
+      /** Where the entry was saved, from the vault root with `/` separators. */
+      path: z.string().min(1),
+      entry: EntryFrontmatter,
+      hints: z.array(CaptureHint),
+      warnings: z.array(CaptureWarning),
+      /** Handles added to people.yaml by this save. */
+      peopleAdded: z.array(Handle),
+    }),
+  },
 } as const;
 
 /** The events. */
 export const apiEvents = {
-  /** Files in the vault changed on disk (sent from M1.3). */
+  /** Files in the vault changed on disk, by the app or another program; the index has them. */
   "vault.changed": z.strictObject({
     /** The changed paths, from the vault root with `/` separators. */
     paths: z.array(z.string().min(1)),

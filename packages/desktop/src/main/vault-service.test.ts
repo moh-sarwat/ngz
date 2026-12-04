@@ -1,0 +1,141 @@
+// Runs the vault service on a temp copy of examples/vault, with plain Node (no Electron).
+// Every service is closed before its folder is removed: Windows will not delete an open file.
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { apiCalls } from "@ngz/contracts";
+import { VaultIndex } from "@ngz/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VaultService } from "./vault-service.js";
+
+const example = join(import.meta.dirname, "../../../../examples/vault");
+const now = new Date(2026, 11, 3, 10, 14, 30);
+const waitFor = (check: () => void) => vi.waitFor(check, { timeout: 5000, interval: 25 });
+
+let vault: string;
+let service: VaultService | undefined;
+let changes: string[][];
+let log: ReturnType<typeof vi.fn<(message: string, error: unknown) => void>>;
+
+async function open(): Promise<VaultService> {
+  service = await VaultService.open({
+    vault,
+    settleMs: 30,
+    onChanged: (paths) => changes.push(paths),
+    log,
+  });
+  return service;
+}
+
+const changed = () => changes.flat();
+
+/** Searches the index the way another reader would, after the service has written it. */
+function search(query: string): string[] {
+  const index = VaultIndex.open(vault);
+  try {
+    return index.search(query).map((h) => h.path);
+  } finally {
+    index.close();
+  }
+}
+
+beforeEach(async () => {
+  vault = await mkdtemp(join(tmpdir(), "ngz-service-"));
+  await cp(example, vault, { recursive: true });
+  changes = [];
+  log = vi.fn<(message: string, error: unknown) => void>();
+});
+
+afterEach(async () => {
+  await service?.close();
+  service = undefined;
+  await rm(vault, { recursive: true, force: true });
+});
+
+describe("VaultService", () => {
+  it("builds the index on open when there is none", async () => {
+    await open();
+    expect(search("provider").length).toBeGreaterThan(0);
+  });
+
+  it("catches up on files changed while it was closed", async () => {
+    await (await open()).close();
+    service = undefined;
+    await writeFile(
+      join(vault, "entries/2026/12/2026-12-03T0900_note_01JEAAAAAA.md"),
+      "---\nv: 1\nid: 01JEAAAAAA0000000000000000\ntype: note\noccurred: 2026-12-03T09:00:00+02:00\ncreated: 2026-12-03T09:00:00+02:00\nsource: typed\n---\nquokka sighting\n",
+    );
+    await open();
+    expect(search("quokka")).toHaveLength(1);
+  });
+
+  it("saves a typed line, indexes it before returning, and reports it", async () => {
+    const result = await (await open()).capture("#atlas !n zanzibar shipment @lina", now);
+    expect(apiCalls["entry.capture"].output.safeParse(result).success).toBe(true);
+    expect(result.entry).toMatchObject({ type: "note", project: "atlas", source: "typed" });
+    expect(result.peopleAdded).toEqual(["lina"]);
+    expect(result.warnings).toEqual([]);
+    expect(await readFile(join(vault, result.path), "utf8")).toContain("zanzibar shipment");
+    expect(search("zanzibar")).toEqual([result.path]);
+    expect(changes[0]).toEqual([result.path]);
+  });
+
+  it("indexes a file written by another program and tells the UI", async () => {
+    await open();
+    const path = "entries/2026/12/2026-12-03T1100_note_01JEBBBBBB.md";
+    await writeFile(
+      join(vault, path),
+      "---\nv: 1\nid: 01JEBBBBBB0000000000000000\ntype: note\noccurred: 2026-12-03T11:00:00+02:00\ncreated: 2026-12-03T11:00:00+02:00\nsource: cli\n---\nplatypus report\n",
+    );
+    await waitFor(() => expect(changed()).toContain(path));
+    expect(search("platypus")).toEqual([path]);
+  });
+
+  it("drops a file from the index when it moves to the trash", async () => {
+    const saved = await (await open()).capture("!n wombat census", now);
+    await mkdir(join(vault, ".trash/entries"), { recursive: true });
+    await rename(join(vault, saved.path), join(vault, ".trash/entries/x.md"));
+    await waitFor(() => expect(search("wombat")).toEqual([]));
+    expect(changed().some((p) => p.startsWith(".trash"))).toBe(false);
+  });
+
+  it("uses a project added from outside on the next save", async () => {
+    await open();
+    await writeFile(
+      join(vault, "projects/kite.md"),
+      "---\nv: 1\nslug: kite\nname: Kite\nstatus: active\ncreated: 2026-12-03\n---\n",
+    );
+    await waitFor(() => expect(changed()).toContain("projects/kite.md"));
+    const saved = await service?.capture("#kite !n first flight", now);
+    expect(saved?.entry.project).toBe("kite");
+  });
+
+  it("keeps saving with the last settings when types.yaml breaks", async () => {
+    await open();
+    await writeFile(join(vault, "types.yaml"), "- {key: [\n");
+    await waitFor(() => expect(changed()).toContain("types.yaml"));
+    const saved = await service?.capture("!d ship on Monday", now);
+    expect(saved?.entry.type).toBe("decision");
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("keeping the last"),
+      expect.anything(),
+    );
+  });
+
+  it("still saves when the index cannot be updated, and says so", async () => {
+    const svc = await open();
+    // Simulate the index failing after the entry is on disk.
+    const update = vi
+      .spyOn(VaultIndex.prototype, "update")
+      .mockRejectedValueOnce(new Error("disk full"));
+    const result = await svc.capture("!n otter", now);
+    update.mockRestore();
+    expect(await readFile(join(vault, result.path), "utf8")).toContain("otter");
+    expect(result.warnings).toEqual([{ code: "INDEX_NOT_UPDATED", message: "disk full" }]);
+  });
+
+  it("refuses to open a vault whose types.yaml is broken", async () => {
+    await writeFile(join(vault, "types.yaml"), "- {key: [\n");
+    await expect(open()).rejects.toMatchObject({ code: "VAULT_FILE_INVALID" });
+  });
+});

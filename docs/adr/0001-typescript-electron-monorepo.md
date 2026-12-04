@@ -48,7 +48,8 @@ day. Later tasks add the rest of the approved stack as they first use it, and re
 | better-sqlite3 | 13.2.0 (SQLite 3.54.1, prebuilt N-API binaries for all 3 OSs) | `@ngz/core` `dependencies` (M0.4) |
 | @types/better-sqlite3 | 9.6.0 | `@ngz/core` `devDependencies`, types only (M0.4) |
 | chrono-node | 2.10.3 (no dependencies of its own) | `@ngz/parser` `dependencies` (M0.6b) |
-| ulid | 3.0.2 (no dependencies of its own) | `@ngz/cli` `dependencies` (M0.7a) |
+| ulid | 3.0.2 (no dependencies of its own) | `@ngz/parser` `dependencies` (moved from `@ngz/cli` in M1.3) |
+| chokidar | 4.0.3 (v4 as approved; one dependency, readdirp) | `@ngz/core` `dependencies` (M1.3); bundled into the app and the CLI |
 | Vite | 8.4.1 | `@ngz/cli` `devDependencies`, bundles the CLI (M0.7a, ADR-0013) |
 | Electron | 45.6.0 (Node 24.23.0) | `@ngz/desktop` `devDependencies` (M1.1) |
 | electron-vite | 6.0.0 | `@ngz/desktop` `devDependencies` (M1.1) |

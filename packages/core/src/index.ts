@@ -10,4 +10,5 @@ export * from "./search-text.js";
 export * from "./trash.js";
 export * from "./vault-index.js";
 export * from "./vault-path.js";
+export * from "./vault-watcher.js";
 export * from "./write.js";
