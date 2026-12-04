@@ -95,7 +95,8 @@ test("walks through the first-run screens by keyboard", async () => {
     const win = await app.firstWindow();
     await expect(win.getByRole("button", { name: /Make a new vault/ })).toBeVisible();
     await answerDialogs(app, folder);
-    await win.keyboard.press("ControlOrMeta+KeyN") // Mod: Cmd on macOS;
+    // Mod is Cmd on macOS and Ctrl elsewhere.
+    await win.keyboard.press("ControlOrMeta+KeyN");
     // The projects step: the slug fills in from the name.
     const name = win.getByLabel("Project name").first();
     await expect(name).toBeFocused();
