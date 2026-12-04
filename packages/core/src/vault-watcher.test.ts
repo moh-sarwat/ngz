@@ -70,8 +70,11 @@ describe("watchVault", () => {
   it("groups changes made close together into one batch", async () => {
     await start();
     await Promise.all(["a", "b", "c"].map((n) => write(`entries/${n}.md`)));
-    await waitFor(() => expect(seen()).toEqual(["entries/a.md", "entries/b.md", "entries/c.md"]));
-    expect(batches).toHaveLength(1);
+    const ours = ["entries/a.md", "entries/b.md", "entries/c.md"];
+    await waitFor(() => expect(seen()).toEqual(expect.arrayContaining(ours)));
+    // macOS may also report a file written just before watching began (ngz.yaml), so only
+    // the batches holding this test's files are counted.
+    expect(batches.filter((b) => b.some((p) => ours.includes(p)))).toHaveLength(1);
   });
 
   it("skips .ngz, .trash and .git", async () => {
@@ -81,7 +84,7 @@ describe("watchVault", () => {
     await write(".git/index");
     await write("entries/marker.md");
     await waitFor(() => expect(seen()).toContain("entries/marker.md"));
-    expect(seen().filter((p) => p !== "entries" && p !== "entries/marker.md")).toEqual([]);
+    expect(seen().filter((p) => /^\.(ngz|trash|git)(\/|$)/.test(p))).toEqual([]);
   });
 
   it("never runs onChange twice at once, and keeps changes seen meanwhile", async () => {
