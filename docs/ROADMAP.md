@@ -102,15 +102,16 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.5b Cheat sheet.** `?` shows every action and its keys, in en and ar; a
         generated `docs/SHORTCUTS.md` that a test keeps current (`pnpm test -u` rewrites
         it). `Esc` closes it (`dialog.close`, a new action).
-- [ ] **M1.6 First run.** Pick or create a vault, type a few project names, a guided first
+- [x] **M1.6 First run.** Pick or create a vault, type a few project names, a guided first
       entry. The app remembers the vault in its own settings (app-data, not the vault).
       Split into two PRs; the choices follow ADR-0022.
   - [x] **M1.6a Choosing the vault.** `vault.status`, `vault.open`, `vault.create` through
         the system folder dialog (the page never sends a path); a new vault only in an empty
         folder; the choice kept in `settings.json`, `NGZ_VAULT` still overrides it;
         `project.add`; `vault.switched` event.
-  - [ ] **M1.6b First-run screens.** Pick or create; project names with slugs filled in;
-        the guided first entry; en + ar; a shortcut for every action.
+  - [x] **M1.6b First-run screens.** Pick or create; project names with slugs filled in;
+        the guided first entry; en + ar; a shortcut for every action (`Mod+O`, `Mod+N`,
+        `Mod+Shift+Enter`; ADR-0022 addendum).
 - [ ] **M1.7 Capture screen (`g c`).** Live chips while typing, `Enter` saves, `Shift+Enter`
       new line, `↑` edits the last entry; today's entries by project; hints as in `ngz add`,
       including "Create project X?". Projects are never created silently.

@@ -41,6 +41,7 @@ const working = (more: Answers = {}) =>
   client({
     "app.info": async () => info,
     "shortcuts.get": async () => ({ remaps: {} }),
+    "vault.status": async () => ({ state: "open", path: "/v", from: "env" }),
     ...more,
   });
 
@@ -48,6 +49,7 @@ const failing = () =>
   client({
     "app.info": () => Promise.reject(new NgzError("API_OUTPUT_INVALID", "bad")),
     "shortcuts.get": async () => ({ remaps: {} }),
+    "vault.status": async () => ({ state: "open", path: "/v", from: "env" }),
   });
 
 function show(language: "en" | "ar", api: ApiClient | undefined) {

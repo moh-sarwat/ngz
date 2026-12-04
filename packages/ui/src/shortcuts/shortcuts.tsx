@@ -28,6 +28,12 @@ interface Registry {
 
 const ShortcutContext = createContext<Registry | undefined>(undefined);
 
+/** The keys in force and the system, for screens that show an action's keys. */
+const KeysContext = createContext<{ bindings: readonly ShortcutBinding[]; mac: boolean }>({
+  bindings: [],
+  mac: false,
+});
+
 /** True on macOS, where Mod means Cmd. The sandboxed page has no `process`, so it asks the browser. */
 export function isMac(nav: Pick<Navigator, "userAgent"> = navigator): boolean {
   return /Macintosh|Mac OS X/.test(nav.userAgent);
@@ -87,7 +93,18 @@ export function ShortcutProvider({
     };
   }, [bindings, mac]);
 
-  return <ShortcutContext.Provider value={registry}>{children}</ShortcutContext.Provider>;
+  const keys = useMemo(() => ({ bindings, mac }), [bindings, mac]);
+  return (
+    <ShortcutContext.Provider value={registry}>
+      <KeysContext.Provider value={keys}>{children}</KeysContext.Provider>
+    </ShortcutContext.Provider>
+  );
+}
+
+/** The keys in force for an action (remaps included), and whether to show Mac key names. */
+export function useBinding(id: ShortcutId): { binding: ShortcutBinding | undefined; mac: boolean } {
+  const { bindings, mac } = useContext(KeysContext);
+  return { binding: bindings.find((b) => b.id === id), mac };
 }
 
 /** Runs `handler` when the action's keys are pressed, while this component is shown. */
@@ -106,7 +123,7 @@ const DEFAULTS = resolveShortcuts({});
 
 /**
  * The keys in force: the defaults, then the open vault's remaps once they arrive, read again
- * whenever ngz.yaml changes. If the remaps cannot be read the defaults stay, and it is logged.
+ * whenever ngz.yaml changes or another vault opens. If the remaps cannot be read the defaults stay, and it is logged.
  */
 export function useResolvedShortcuts(
   api: ApiClient | undefined,
@@ -126,12 +143,15 @@ export function useResolvedShortcuts(
         (error: unknown) => logRef.current(error),
       );
     void load();
-    const stop = api.on("vault.changed", ({ paths }) => {
+    const stopChanged = api.on("vault.changed", ({ paths }) => {
       if (paths.includes("ngz.yaml")) void load();
     });
+    // Another vault, another ngz.yaml.
+    const stopSwitched = api.on("vault.switched", () => void load());
     return () => {
       live = false;
-      stop();
+      stopChanged();
+      stopSwitched();
     };
   }, [api]);
   return resolved;

@@ -9,8 +9,10 @@
  * - `app`: anywhere in the app. Keys with Ctrl, Alt, Cmd or Mod also work while typing.
  * - `input`: while typing in the capture input.
  * - `list`, `project`, `review`: while navigating that kind of screen.
+ * - `setup`: on the first-run screens. As with `app`, keys with Ctrl, Alt, Cmd or Mod also
+ *   work while typing.
  */
-export type ShortcutWhere = "global" | "app" | "input" | "list" | "project" | "review";
+export type ShortcutWhere = "global" | "app" | "input" | "list" | "project" | "review" | "setup";
 
 export interface ShortcutAction {
   /** Stable id, used in `ngz.yaml` remaps and in the UI strings (`shortcuts.actions.<id>`). */
@@ -49,6 +51,9 @@ export const SHORTCUT_ACTIONS = [
   { id: "list.changeDate", keys: "D", where: "list" },
   { id: "list.trash", keys: "Del", where: "list" },
   { id: "project.setStatus", keys: "S", where: "project" },
+  { id: "vault.open", keys: "Mod+O", where: "setup" },
+  { id: "vault.create", keys: "Mod+N", where: "setup" },
+  { id: "setup.continue", keys: "Mod+Shift+Enter", where: "setup" },
 ] as const satisfies readonly ShortcutAction[];
 
 export type ShortcutId = (typeof SHORTCUT_ACTIONS)[number]["id"];
@@ -239,6 +244,7 @@ export function shortcutModes(
     case "input":
       return { typing: true, navigating: false };
     case "app":
+    case "setup":
       return { typing: hasCommandModifier(sequence), navigating: true };
     default:
       return { typing: false, navigating: true };

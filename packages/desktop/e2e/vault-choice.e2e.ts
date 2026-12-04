@@ -1,6 +1,7 @@
 // The first run's calls in the built app, without NGZ_VAULT (ADR-0022): no vault at first; a
 // new vault made in the folder "picked" in the system dialog, which the test answers in the
 // main process; a project and an entry saved; and the vault opened again after a restart.
+// Then the same through the first-run screens, by keyboard only.
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -84,4 +85,33 @@ test("creates a vault on first run and opens it again after a restart", async ()
   } finally {
     await second.close();
   }
+});
+
+test("walks through the first-run screens by keyboard", async () => {
+  const folder = join(tmp, "Keyboard vault");
+  userData = join(tmp, "user-data-keyboard"); // a fresh app: no vault remembered
+  const app = await launch();
+  try {
+    const win = await app.firstWindow();
+    await expect(win.getByRole("button", { name: /Make a new vault/ })).toBeVisible();
+    await answerDialogs(app, folder);
+    await win.keyboard.press("Control+KeyN");
+    // The projects step: the slug fills in from the name.
+    const name = win.getByLabel("Project name").first();
+    await expect(name).toBeFocused();
+    await name.fill("Atlas launch");
+    await expect(win.getByLabel("Short name").first()).toHaveValue("atlas-launch");
+    await win.keyboard.press("Control+Shift+Enter");
+    // The guided entry: the suggestion uses the project just made; Enter saves it.
+    const entry = win.getByRole("textbox", { name: "Entry", exact: true });
+    await expect(entry).toHaveValue("#atlas-launch !d launch moves to March");
+    await expect(entry).toBeFocused();
+    await win.keyboard.press("Enter");
+    await expect(win.getByRole("status")).toContainText("entries/");
+    await win.keyboard.press("Control+Shift+Enter");
+    await expect(win.locator(".version")).toBeVisible();
+  } finally {
+    await app.close();
+  }
+  expect(await readdir(join(folder, "projects"))).toEqual(["atlas-launch.md"]);
 });

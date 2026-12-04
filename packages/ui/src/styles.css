@@ -268,3 +268,135 @@ button {
   margin: 0;
   text-align: end;
 }
+
+/* The first-run screens. */
+.first-run {
+  max-inline-size: 640px;
+}
+
+.first-run .warning {
+  margin-block: var(--space-4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+}
+
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* A path or file name: kept left to right and in one piece inside Arabic text. */
+bdi.path {
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field label {
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-small);
+}
+
+input {
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+input[readonly] {
+  background: var(--surface);
+}
+
+.entry-input {
+  inline-size: 100%;
+}
+
+.project-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block: var(--space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: var(--space-1) var(--space-3);
+}
+
+.slug-input {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+}
+
+.slug-input input {
+  flex: 1;
+  min-inline-size: 0;
+  font-family: var(--font-mono);
+}
+
+.saved {
+  color: var(--accent);
+  font-size: var(--text-small);
+  line-height: var(--line-body);
+}
+
+.field-problem {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--line-small);
+}
+
+.field-problem .error {
+  margin: 0;
+}
+
+/* Example tokens on the first entry step: the token, then what it means. */
+.tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin-block: 0 var(--space-4);
+}
+
+.tokens div {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.tokens dd {
+  margin: 0;
+  color: var(--text-muted);
+}

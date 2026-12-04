@@ -51,7 +51,7 @@ function rootStyle() {
 
 test("Arabic text uses the bundled IBM Plex Sans Arabic", async () => {
   const win = await app.firstWindow();
-  await expect(win.locator(".version")).toBeVisible();
+  await expect(win.locator(".first-run")).toBeVisible(); // no vault: the first-run screen
   const loaded = await win.evaluate(async () => {
     const faces = await (globalThis as unknown as PageGlobals).document.fonts.load(
       `600 15px "NGZ Arabic"`,
