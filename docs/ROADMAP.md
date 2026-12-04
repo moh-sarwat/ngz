@@ -79,7 +79,7 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
       app and launches it once with Playwright. ADR-0001 gets the pinned versions.
 - [x] **M1.2 Typed bridge.** (ADR-0018) API call schemas in `contracts`; main-process handlers validate
       every input with zod; preload exposes only `call` and `on`; renderer client.
-- [ ] **M1.3 Shared capture and vault service.** `ngz add`'s steps move to `captureEntry` in
+- [x] **M1.3 Shared capture and vault service.** (ADR-0019) `ngz add`'s steps move to `captureEntry` in
       `parser` (CLI output unchanged); the main process keeps one index, current through a
       chokidar watcher, and tells the UI when the vault changes. Save timed ≤ 50 ms.
 - [ ] **M1.4 UI foundation.** i18next en + ar; UI direction follows the language; light and

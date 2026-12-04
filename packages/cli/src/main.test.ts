@@ -271,6 +271,18 @@ describe("ngz add", () => {
     const vault = await exampleVault();
     expect((await ngz(["add", "  "], { cwd: vault })).code).toBe(EXIT.usage);
   });
+
+  it("words every hint as before the capture code moved to the parser", async () => {
+    const vault = await exampleVault();
+    const { ran } = await addOne(vault, "!zz hi ^blorp due:fri due:mon");
+    expect(ran.out.split("\n").slice(2)).toEqual([
+      "  !zz names no type; it stays in the text",
+      "  ^blorp is not a date I can read; it stays in the text",
+      "  due:fri stays in the text: no type given, use !a (action) or !w (waiting)",
+      "  due:mon stays in the text: no type given, use !a (action) or !w (waiting)",
+      "  No type given; saved as note. Add !x next time to choose one.",
+    ]);
+  });
 });
 
 describe("ngz reindex", () => {

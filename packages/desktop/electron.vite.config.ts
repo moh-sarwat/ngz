@@ -36,9 +36,10 @@ export default defineConfig({
   main: {
     build: {
       outDir: "out/main",
-      // Workspace packages are TypeScript sources, so they are bundled. better-sqlite3 loads a
-      // native binary and stays outside, required from node_modules at run time.
-      externalizeDeps: { exclude: ["@ngz/contracts"] },
+      // Workspace packages are TypeScript sources, so they are bundled, with the plain
+      // JavaScript they use (chokidar, yaml, chrono-node…). better-sqlite3 loads a native
+      // binary and stays outside, required from node_modules at run time.
+      externalizeDeps: { exclude: ["@ngz/contracts", "@ngz/core", "@ngz/parser"] },
       rollupOptions: { input: { index: resolve(import.meta.dirname, "src/main/index.ts") } },
     },
   },
