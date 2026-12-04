@@ -24,6 +24,8 @@ export const NgzErrorCode = z.enum([
   "VAULT_FILE_NOT_FOUND",
   /** Only entry and project files can be moved to the trash. */
   "VAULT_NOT_TRASHABLE",
+  /** A new vault was refused: the chosen folder already holds files. */
+  "VAULT_FOLDER_NOT_EMPTY",
   /** The app has no vault open, so a call that needs one cannot run. */
   "VAULT_NOT_OPEN",
   /** The search index in .ngz/ could not be opened or written (permissions, disk full). */

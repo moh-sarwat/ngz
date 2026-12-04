@@ -91,6 +91,27 @@ describe("VaultService", () => {
     expect(changes[0]).toEqual([result.path]);
   });
 
+  it("adds a project that the very next save finds by #slug", async () => {
+    const svc = await open();
+    const added = await svc.addProject({ slug: "kestrel", name: "مشروع كسترل", aliases: ["k"] });
+    expect(apiCalls["project.add"].output.safeParse(added).success).toBe(true);
+    expect(added).toMatchObject({ path: "projects/kestrel.md", project: { slug: "kestrel" } });
+    expect(await readFile(join(vault, added.path), "utf8")).toContain("name: مشروع كسترل");
+    expect(changes).toContainEqual([added.path]);
+    const saved = await svc.capture("#kestrel !n first light", now);
+    expect(saved.entry.project).toBe("kestrel");
+    expect(saved.hints).toEqual([]);
+  });
+
+  it("refuses a project whose slug is taken, leaving its file alone", async () => {
+    const svc = await open();
+    const before = await readFile(join(vault, "projects/atlas.md"), "utf8");
+    await expect(svc.addProject({ slug: "atlas", name: "Other" })).rejects.toMatchObject({
+      code: "VAULT_FILE_EXISTS",
+    });
+    expect(await readFile(join(vault, "projects/atlas.md"), "utf8")).toBe(before);
+  });
+
   it("indexes a file written by another program and tells the UI", async () => {
     await openWatching();
     const path = "entries/2026/12/2026-12-03T1100_note_01JEBBBBBB.md";
