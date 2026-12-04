@@ -57,6 +57,11 @@ day. Later tasks add the rest of the approved stack as they first use it, and re
 | Playwright (@playwright/test) | 1.65.2 | `@ngz/desktop` `devDependencies`, drives Electron only, no browsers downloaded (M1.1) |
 | React, react-dom | 19.3.1 | `@ngz/ui` `dependencies` (M1.1) |
 | @types/react, @types/react-dom | 19.3.3, 19.3.0 | `@ngz/ui` `devDependencies`, types only (M1.1, ADR-0017) |
+| i18next | 27.2.10 (27.2.11 is inside the minimum release age; no network code, strings bundled) | `@ngz/ui` `dependencies` (M1.4a) |
+| react-i18next | 18.0.3 | `@ngz/ui` `dependencies` (M1.4a, ADR-0017) |
+| @testing-library/react | 16.3.3 | `@ngz/ui` `devDependencies` (M1.4a, ADR-0017) |
+| @testing-library/dom | 10.4.2 | `@ngz/ui` `devDependencies`, required by @testing-library/react (M1.4a, approved by Mohamed) |
+| jsdom | 31.0.1 | `@ngz/ui` `devDependencies`, the page for UI tests (M1.4a, ADR-0017) |
 | @types/node | 24.19.4 | root `devDependencies` (approved by Mohamed in M0.1) |
 | actions/checkout | v7.0.1 (`3d3c42e5aac5ba805825da76410c181273ba90b1`) | `.github/workflows/ci.yml` |
 | pnpm/action-setup | v6.1.1 (`9bbca1e9dc2902adb87e8780fe5c98796985a62d`) | `.github/workflows/ci.yml` |

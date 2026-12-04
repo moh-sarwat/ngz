@@ -1,9 +1,10 @@
 // The Electron main process: one hardened window showing the UI from packages/ui.
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { CALL_CHANNEL, NgzError } from "@ngz/contracts";
+import { type AppSettingsFile, CALL_CHANNEL, NgzError } from "@ngz/contracts";
 import { app, BrowserWindow, dialog, ipcMain, protocol, session } from "electron";
 import { contentType, resolveAppFile } from "./app-protocol.js";
+import { AppSettingsStore, resolveLanguage } from "./app-settings.js";
 import { type ApiHandlers, handleCall, sendEvent } from "./ipc.js";
 import {
   APP_ENTRY_URL,
@@ -120,7 +121,13 @@ async function requireVault(opening: Promise<VaultService | undefined>): Promise
 
 /** Answers the UI's calls. Each call is checked by handleCall before its handler runs. */
 function serveApi(startup: StartupReport, vault: Promise<VaultService | undefined>): void {
+  const settings = new AppSettingsStore(join(app.getPath("userData"), "settings.json"), log);
+  // NGZ_LANGUAGE (en or ar) starts the app in that language, for tests and review.
+  const language = (saved: AppSettingsFile) =>
+    resolveLanguage(process.env.NGZ_LANGUAGE, saved.language, app.getPreferredSystemLanguages());
   const handlers: ApiHandlers = {
+    "settings.get": async () => ({ language: language(await settings.read()) }),
+    "settings.set": async (changes) => ({ language: language(await settings.update(changes)) }),
     "app.info": () => ({
       version: app.getVersion(),
       platform: process.platform,
