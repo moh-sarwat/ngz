@@ -30,7 +30,9 @@ ADRs do not settle. The first was decided by Mohamed when the task started.
    watches the whole vault folder, so a new root file or folder is seen too. On opening, the
    app starts watching first and then catches the index up, because on macOS a new watcher
    can miss changes made in its first moments (seen in CI). A change made while the app opens
-   is then caught by one or the other.
+   is then caught by one or the other. Also on macOS, a file created and removed by another
+   program within a few milliseconds can go unreported; a reindex (`ngz reindex`, or the
+   app's catch-up on its next start) fixes the index.
 6. **When types.yaml (or ngz.yaml) breaks while the app runs, saving goes on with the
    settings read last.** The problem is logged. The CLI, which reads
    the settings fresh for each save, still refuses to save with a broken types.yaml. The app

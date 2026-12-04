@@ -104,6 +104,10 @@ describe("VaultService", () => {
 
   it("drops a file from the index when it moves to the trash", async () => {
     const saved = await (await openWatching()).capture("!n wombat census", now);
+    // Wait for the watcher to see the save (once from capture, once from the watcher). On
+    // macOS a file created and moved away within a few milliseconds is one merged event, and
+    // the watcher reports nothing for a file it never saw; a person is never that quick.
+    await waitFor(() => expect(changed().filter((p) => p === saved.path)).toHaveLength(2));
     await mkdir(join(vault, ".trash/entries"), { recursive: true });
     await rename(join(vault, saved.path), join(vault, ".trash/entries/x.md"));
     await waitFor(() => expect(search("wombat")).toEqual([]));
