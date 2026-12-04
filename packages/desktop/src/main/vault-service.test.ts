@@ -103,6 +103,20 @@ describe("VaultService", () => {
     expect(saved.hints).toEqual([]);
   });
 
+  it("previews a line without saving, and offers a new project until it exists", async () => {
+    const svc = await open();
+    const before = await svc.preview("#كسترل !d go ahead", now);
+    expect(apiCalls["entry.preview"].output.safeParse(before).success).toBe(true);
+    expect(before.newProject).toBe("كسترل");
+    expect(before.type).toMatchObject({ key: "decision", labelAr: "قرار" });
+    expect(changes).toEqual([]);
+    // "Create project X?" with a slug typed: the Arabic name now finds the project.
+    await svc.addProject({ slug: "kestrel", name: "كسترل" });
+    const after = svc.preview("#كسترل !d go ahead", now);
+    expect(after.project).toEqual({ slug: "kestrel", name: "كسترل", by: "tokens" });
+    expect(after.newProject).toBeUndefined();
+  });
+
   it("refuses a project whose slug is taken, leaving its file alone", async () => {
     const svc = await open();
     const before = await readFile(join(vault, "projects/atlas.md"), "utf8");

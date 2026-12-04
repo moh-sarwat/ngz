@@ -5,6 +5,7 @@
 // the CLI opens it for one save, the app keeps it open.
 import {
   type CaptureHint,
+  type CapturePreview,
   type CaptureWarning,
   type DueTypeRef,
   type EntryFrontmatter,
@@ -36,6 +37,10 @@ export interface CaptureVault {
   readonly dueTypes: readonly DueTypeRef[];
   /** Handles already in people.yaml. */
   readonly knownPeople: ReadonlySet<string>;
+  /** Each project's name by slug, for the preview's chips. */
+  readonly projectNames: ReadonlyMap<string, string>;
+  /** Each type's labels by key, for the preview's chips. System types are not listed. */
+  readonly typeLabels: ReadonlyMap<string, { readonly label: string; readonly label_ar: string }>;
   /** Found while reading, e.g. people.yaml did not parse. */
   readonly warnings: readonly CaptureWarning[];
   /** Shortcut remaps from ngz.yaml (`{action-id: keys}`), for the app's shortcut registry. */
@@ -57,10 +62,11 @@ export async function loadCaptureVault(vault: string): Promise<CaptureVault> {
   if (!types.ok) throw cannotSave(types.problem);
   const listed = people.ok ? people.file.data : [];
   const settings = resolveVaultConfig(config.file.data);
+  const projectData = projects.projects.map((p) => p.data);
   return {
     vault,
     parse: createParser({
-      projects: projects.projects.map((p) => p.data),
+      projects: projectData,
       types: types.file.data,
       people: listed,
       locale: settings.locale,
@@ -69,6 +75,10 @@ export async function loadCaptureVault(vault: string): Promise<CaptureVault> {
       .filter((t) => t.fields?.includes("due"))
       .map((t) => ({ key: t.key, letter: t.letter })),
     knownPeople: new Set(listed.map((p) => p.handle)),
+    projectNames: new Map(projectData.map((p) => [p.slug, p.name])),
+    typeLabels: new Map(
+      types.file.data.map((t) => [t.key, { label: t.label, label_ar: t.label_ar }]),
+    ),
     warnings: people.ok ? [] : [{ code: "PEOPLE_UNREADABLE", problem: people.problem }],
     shortcuts: settings.shortcuts,
   };
@@ -139,6 +149,46 @@ export async function captureEntry(
     peopleAdded,
     warnings,
   };
+}
+
+/**
+ * What saving `input` would do, without saving it (ADR-0023): the fields, the hints, and the
+ * name after a `#` to offer as a new project. Text with nothing but spaces gives no fields.
+ */
+export function previewEntry(vault: CaptureVault, input: string, now?: Date): CapturePreview {
+  if (input.trim() === "") return { people: [], tags: [], hints: [] };
+  const result = vault.parse(input.trim(), now);
+  const preview: CapturePreview = {
+    people: result.people,
+    tags: result.tags,
+    hints: captureHints(result, vault.dueTypes),
+  };
+  const by = (field: "project" | "type" | "when" | "due") => result.sources[field] ?? "tokens";
+  if (result.project !== undefined) {
+    const name = vault.projectNames.get(result.project) ?? result.project;
+    preview.project = { slug: result.project, name, by: by("project") };
+  }
+  if (result.type !== undefined) {
+    const labels = vault.typeLabels.get(result.type);
+    preview.type = {
+      key: result.type,
+      label: labels?.label ?? result.type,
+      labelAr: labels?.label_ar ?? result.type,
+      by: by("type"),
+    };
+  }
+  if (result.when !== undefined) {
+    const { date, time } = result.when;
+    preview.when = { value: time === undefined ? date : `${date}T${time}`, by: by("when") };
+  }
+  if (result.due !== undefined) preview.due = { value: result.due, by: by("due") };
+  if (result.project === undefined) {
+    const unknown = result.tokens.find(
+      (t) => t.kind === "project" && t.value === undefined && t.ambiguous !== true,
+    );
+    if (unknown !== undefined) preview.newProject = unknown.raw.slice(1);
+  }
+  return preview;
 }
 
 /** What the user may want to fix: names not known, a near miss, a type left to the default. */

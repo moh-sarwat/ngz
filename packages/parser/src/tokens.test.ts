@@ -168,6 +168,10 @@ describe("nothing typed is lost (ADR-0010)", () => {
     const r = tokenize("#shared plan");
     expect(r.project).toBeUndefined();
     expect(r.text).toBe("#shared plan");
+    // Marked ambiguous, so it is not offered as a new project (ADR-0023).
+    expect(r.tokens).toEqual([
+      { kind: "project", raw: "#shared", start: 0, end: 7, ambiguous: true, used: false },
+    ]);
   });
 
   it("lets a slug win over another project's alias", () => {

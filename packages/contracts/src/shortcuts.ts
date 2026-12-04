@@ -39,6 +39,7 @@ export const SHORTCUT_ACTIONS = [
   { id: "entry.newLine", keys: "Shift+Enter", where: "input" },
   { id: "entry.acceptChips", keys: "Tab", where: "input" },
   { id: "entry.saveAsTyped", keys: "Mod+Enter", where: "input" },
+  { id: "entry.createProject", keys: "Alt+Enter", where: "input" },
   { id: "entry.editLast", keys: "Up", where: "input" },
   { id: "input.leave", keys: "Esc", where: "input" },
   { id: "list.next", keys: "J", where: "list" },

@@ -400,3 +400,97 @@ input[readonly] {
   margin: 0;
   color: var(--text-muted);
 }
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The capture screen (ADR-0023): the input on top, what NGZ read under it. Nothing moves. */
+.capture {
+  max-inline-size: 720px;
+}
+
+.capture-input {
+  display: block;
+  inline-size: 100%;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-large);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  resize: none;
+}
+
+.capture-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* Something typed was not understood. Dashed, so no new colour is needed. */
+.capture-input[data-attention="true"] {
+  border-style: dashed;
+}
+
+.capture-read {
+  min-block-size: var(--space-8);
+  padding-block: var(--space-2);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--text-small);
+  line-height: var(--line-body);
+}
+
+/* Found in the words by the rules, not typed: an outline only. */
+.chip.found {
+  border-style: dashed;
+  background: transparent;
+}
+
+.chip-kind {
+  color: var(--text-muted);
+}
+
+.capture-hints {
+  margin-block: var(--space-1) 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-small);
+}
+
+bdi.token {
+  font-family: var(--font-mono);
+  color: var(--text);
+}
+
+.capture-offer {
+  margin-block: var(--space-2);
+}
+
+.capture-saved {
+  margin-block-start: var(--space-4);
+  color: var(--text-muted);
+}

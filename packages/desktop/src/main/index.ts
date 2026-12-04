@@ -161,6 +161,7 @@ function serveApi(
     "vault.create": ({ folder, dialogTitle }) => vault.create(folder, dialogTitle),
     "project.add": async (input) => (await vault.vault()).addProject(input),
     "entry.capture": async ({ text }) => (await vault.vault()).capture(text),
+    "entry.preview": async ({ text }) => (await vault.vault()).preview(text),
   };
   ipcMain.handle(CALL_CHANNEL, (event, method: unknown, input: unknown) =>
     handleCall(handlers, method, input, {

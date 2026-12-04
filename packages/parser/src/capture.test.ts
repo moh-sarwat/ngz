@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { CaptureHint, EntryFrontmatter } from "@ngz/contracts";
 import { readEntry } from "@ngz/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { captureEntry, FALLBACK_TYPE, loadCaptureVault } from "./capture.js";
+import { captureEntry, FALLBACK_TYPE, loadCaptureVault, previewEntry } from "./capture.js";
 
 const example = join(import.meta.dirname, "../../../examples/vault");
 const now = new Date(2026, 11, 3, 10, 14, 30); // Thursday 3 December 2026, local time
@@ -122,5 +122,73 @@ describe("captureEntry", () => {
 
   it("refuses an empty line", async () => {
     await expect(capture("   ")).rejects.toMatchObject({ code: "VAULT_DATA_INVALID" });
+  });
+});
+
+describe("previewEntry", () => {
+  async function preview(line: string) {
+    return previewEntry(await loadCaptureVault(vault), line, now);
+  }
+
+  it("gives the fields a save would set, with names and labels, and saves nothing", async () => {
+    const before = await readFile(join(vault, "people.yaml"), "utf8");
+    const p = await preview("#atlas !a ship it @sara @newbie due:fri ^yesterday +legal");
+    expect(p).toEqual({
+      project: { slug: "atlas", name: "Atlas checkout redesign", by: "tokens" },
+      type: { key: "action", label: "Action", labelAr: "إجراء", by: "tokens" },
+      people: ["sara", "newbie"],
+      tags: ["legal"],
+      when: { value: "2026-12-02", by: "tokens" },
+      due: { value: "2026-12-04", by: "tokens" },
+      hints: [],
+    });
+    expect(await readFile(join(vault, "people.yaml"), "utf8")).toBe(before);
+  });
+
+  it("marks fields the rules found in the words", async () => {
+    const p = await preview("we decided on the new checkout");
+    expect(p.project).toMatchObject({ slug: "atlas", by: "rules" });
+    expect(p.type).toMatchObject({ key: "decision", by: "rules" });
+  });
+
+  it("offers an unknown #name as a new project, with the hint a save gives", async () => {
+    const p = await preview("!n #Orchard kickoff");
+    expect(p.newProject).toBe("Orchard");
+    expect(p.hints).toEqual([{ code: "PROJECT_NOT_MATCHED", raw: "#Orchard" }]);
+  });
+
+  it("offers an Arabic #name too", async () => {
+    expect((await preview("#بستان بدأنا")).newProject).toBe("بستان");
+  });
+
+  it("offers no project when one is already set", async () => {
+    expect((await preview("#atlas #orchard hi")).newProject).toBeUndefined();
+  });
+
+  it("offers no project for a name that matches more than one", async () => {
+    await writeFile(
+      join(vault, "projects/till.md"),
+      "---\nv: 1\nslug: till\nname: Till\naliases: [checkout]\narchived: false\n---\n",
+    );
+    const p = await preview("#checkout hi");
+    expect(p.project).toBeUndefined();
+    expect(p.newProject).toBeUndefined();
+    expect(p.hints).toContainEqual({ code: "PROJECT_NOT_MATCHED", raw: "#checkout" });
+  });
+
+  it("gives a system type's key as its label", async () => {
+    const p = await preview("!status #atlas on track");
+    expect(p.type).toEqual({ key: "status", label: "status", labelAr: "status", by: "tokens" });
+  });
+
+  it("gives nothing for empty text", async () => {
+    expect(await preview("  \n ")).toEqual({ people: [], tags: [], hints: [] });
+  });
+
+  it("reads tokens on every line of a multi-line entry", async () => {
+    const p = await preview("kickoff notes\n#harbor !m @sara");
+    expect(p.project?.slug).toBe("harbor");
+    expect(p.type?.key).toBe("meeting");
+    expect(p.people).toEqual(["sara"]);
   });
 });

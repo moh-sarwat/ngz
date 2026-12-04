@@ -19,6 +19,49 @@ export const ar: Messages = {
     VAULT_FILE_EXISTS: "هذا مستخدم بالفعل.",
     other: "حدث خطأ ما.",
   },
+  capture: {
+    title: "التسجيل",
+    label: "مُدخَل جديد",
+    placeholder: "ماذا حدث؟ #project !type @person ^when",
+    chips: {
+      label: "ما قرأه NGZ",
+      project: "المشروع",
+      type: "النوع",
+      person: "شخص",
+      when: "متى",
+      due: "الموعد",
+      tag: "وسم",
+      found: "(وُجد في الكلمات)",
+    },
+    hints: {
+      PROJECT_NOT_MATCHED: "لا يطابق أي مشروع، أو يطابق أكثر من مشروع. يبقى في النص.",
+      TYPE_NOT_MATCHED: "لا يطابق أي نوع. يبقى في النص.",
+      DATE_UNREADABLE: "ليس تاريخًا يستطيع NGZ قراءته. يبقى في النص.",
+      DUE_SECOND: "يبقى في النص: الموعد الأول وحده يُحتسب.",
+      DUE_NO_TYPE: "يبقى في النص: لم يُحدَّد نوع.",
+      DUE_NOT_ON_TYPE: "يبقى في النص: هذا النوع ليس له موعد.",
+      dueUse: "استخدم",
+      or: "أو",
+      dueNone: "لا يوجد في types.yaml نوع له موعد.",
+      PROJECT_SUGGESTED: "هل تقصد هذا المشروع؟ لم يُطبَّق:",
+      TYPE_DEFAULTED: "لم يُحدَّد نوع، لذا حُفظ بالنوع",
+    },
+    warnings: {
+      PEOPLE_UNREADABLE: "تعذّرت قراءة people.yaml، لذا يُعدّ كل ذِكر بـ@ شخصًا جديدًا:",
+      PEOPLE_NOT_SAVED: "حُفظ المُدخَل، لكن لم يُحدَّث people.yaml:",
+      INDEX_NOT_UPDATED: "حُفظ المُدخَل، لكن لم يُحدَّث فهرس البحث:",
+    },
+    newProject: {
+      offer: "لا يوجد مشروع بهذا الاسم. هل تنشئه؟",
+      create: "إنشاء المشروع والحفظ",
+      slugFor: "اسم مختصر بحروف إنجليزية لـ",
+      cancel: "إلغاء",
+    },
+    saved: {
+      inProject: "حُفظ في",
+      inbox: "حُفظ في صندوق الوارد.",
+    },
+  },
   firstRun: {
     welcome: {
       intro:
@@ -105,6 +148,7 @@ export const ar: Messages = {
         acceptChips: "قبول الوسوم المقترحة",
         saveAsTyped: "حفظ كما كُتب تمامًا، دون الذكاء الاصطناعي",
         editLast: "تعديل آخر مُدخَل (والخانة فارغة)",
+        createProject: "إنشاء المشروع المكتوب بعد # والحفظ فيه",
       },
       list: {
         next: "العنصر التالي",
