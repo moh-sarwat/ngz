@@ -6,7 +6,11 @@ import { defineConfig } from "vitest/config";
 const packages = readdirSync("packages", { withFileTypes: true })
   .filter((e) => e.isDirectory())
   .map((e) => ({
-    test: { name: `@ngz/${e.name}`, root: `packages/${e.name}`, include: ["src/**/*.test.ts"] },
+    test: {
+      name: `@ngz/${e.name}`,
+      root: `packages/${e.name}`,
+      include: ["src/**/*.test.{ts,tsx}"],
+    },
   }));
 
 export default defineConfig({

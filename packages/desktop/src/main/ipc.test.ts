@@ -8,6 +8,8 @@ const info = { version: "1.2.3", platform: "linux", sqlite: { version: "3.50.0",
 function setup(run: ApiHandlers["app.info"] = () => info) {
   const handlers: ApiHandlers = {
     "app.info": vi.fn(run),
+    "settings.get": vi.fn(() => ({ language: "en" as const })),
+    "settings.set": vi.fn(() => ({ language: "en" as const })),
     "entry.capture": vi.fn(() => {
       throw new NgzError("VAULT_NOT_OPEN", "no vault is open");
     }),

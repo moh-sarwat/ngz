@@ -2,6 +2,7 @@
 // each defined once as zod schemas (docs/SPEC.md §3). The main process validates inputs, the
 // renderer validates outputs and event payloads, so both ends check what crosses the bridge.
 import { z } from "zod";
+import { UiLanguage } from "./app-settings.js";
 import { CaptureHint, CaptureWarning } from "./capture.js";
 import { EntryFrontmatter } from "./entry.js";
 import { NgzErrorCode } from "./errors.js";
@@ -9,6 +10,19 @@ import { Handle } from "./primitives.js";
 
 /** The calls. Names are `area.verb`; inputs are always objects so fields can be added later. */
 export const apiCalls = {
+  /**
+   * The app's own settings, kept in its settings folder, never in the vault. `language` is
+   * the one to show now: `NGZ_LANGUAGE` if set, else the saved choice, else the OS language.
+   */
+  "settings.get": {
+    input: z.strictObject({}),
+    output: z.strictObject({ language: UiLanguage }),
+  },
+  /** Saves the user's choices; fields left out keep their value. Returns the settings now. */
+  "settings.set": {
+    input: z.strictObject({ language: UiLanguage.optional() }),
+    output: z.strictObject({ language: UiLanguage }),
+  },
   /** Facts about the running app, for the About screen and support. */
   "app.info": {
     input: z.strictObject({}),
