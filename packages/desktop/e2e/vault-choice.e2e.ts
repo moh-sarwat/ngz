@@ -95,20 +95,20 @@ test("walks through the first-run screens by keyboard", async () => {
     const win = await app.firstWindow();
     await expect(win.getByRole("button", { name: /Make a new vault/ })).toBeVisible();
     await answerDialogs(app, folder);
-    await win.keyboard.press("Control+KeyN");
+    await win.keyboard.press("ControlOrMeta+KeyN") // Mod: Cmd on macOS;
     // The projects step: the slug fills in from the name.
     const name = win.getByLabel("Project name").first();
     await expect(name).toBeFocused();
     await name.fill("Atlas launch");
     await expect(win.getByLabel("Short name").first()).toHaveValue("atlas-launch");
-    await win.keyboard.press("Control+Shift+Enter");
+    await win.keyboard.press("ControlOrMeta+Shift+Enter");
     // The guided entry: the suggestion uses the project just made; Enter saves it.
     const entry = win.getByRole("textbox", { name: "Entry", exact: true });
     await expect(entry).toHaveValue("#atlas-launch !d launch moves to March");
     await expect(entry).toBeFocused();
     await win.keyboard.press("Enter");
     await expect(win.getByRole("status")).toContainText("entries/");
-    await win.keyboard.press("Control+Shift+Enter");
+    await win.keyboard.press("ControlOrMeta+Shift+Enter");
     await expect(win.locator(".version")).toBeVisible();
   } finally {
     await app.close();
