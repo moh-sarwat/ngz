@@ -1,6 +1,7 @@
 // The capture screen in the built app (ADR-0023): typing shows chips, Enter saves to disk, and
 // Alt+Enter creates a project named after # before saving into it. Today's entries show under
-// the input, and ↑ edits the newest entry in place (M1.7b). Run with `pnpm e2e`.
+// the input in the shared list (ADR-0024), and ↑ edits the newest entry in place (M1.7b).
+// Run with `pnpm e2e`.
 import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -87,11 +88,22 @@ test("Alt+Enter creates the project named after #, then saves into it", async ()
 
 test("today's entries show under the input, by project", async () => {
   const win = await app.firstWindow();
-  const today = win.getByRole("region", { name: "Today" });
-  await expect(today.getByRole("region", { name: "Atlas checkout redesign" })).toContainText(
-    "e2e typed in the box",
-  );
-  await expect(today.getByRole("region", { name: "Orchard" })).toContainText("e2e kickoff");
+  const list = win.getByRole("list", { name: "Today" });
+  await expect(list).toContainText("e2e kickoff");
+  /** The text of each entry row under the project heading starting with `name`. */
+  const under = async (name: string) => {
+    const rows = await list.locator(":scope > li").evaluateAll((items) =>
+      items.map((li) => ({
+        heading: li.querySelector("h4") !== null,
+        text: li.textContent ?? "",
+      })),
+    );
+    const at = rows.findIndex((r) => r.heading && r.text.startsWith(name));
+    const end = rows.findIndex((r, i) => i > at && r.heading);
+    return rows.slice(at + 1, end < 0 ? undefined : end).map((r) => r.text);
+  };
+  expect((await under("Atlas checkout redesign")).join()).toContain("e2e typed in the box");
+  expect((await under("Orchard")).join()).toContain("e2e kickoff");
 });
 
 test("↑ edits the newest entry in place; Esc cancels", async () => {

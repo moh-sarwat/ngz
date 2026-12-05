@@ -1,10 +1,12 @@
 // Today's entries under the capture input, grouped by project (docs/SPEC.md "UX & keyboard",
 // ADR-0023 addendum): those logged today and those that happened today. Read again whenever
-// the vault changes, by the app or another program, and at midnight.
+// the vault changes, by the app or another program, and at midnight. The list itself, with
+// its keys, is the shared one (ADR-0024).
 import type { TodayEntry, TodayGroup } from "@ngz/contracts";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "../api/client.js";
+import { EntryList, type ListGroup } from "../lists/entry-list.js";
 
 /** The time as written in the entry, `HH:MM`; the date too when it is another day. */
 function whenShown(entry: TodayEntry, today: string): string {
@@ -18,20 +20,18 @@ function localDate(now: Date): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-/** The first line of the body, which is what a list shows. */
-function firstLine(body: string): string {
-  return body.trim().split("\n", 1)[0] ?? "";
-}
-
 export function TodayList({
   api,
   editingPath,
+  onEdit,
 }: {
   api: ApiClient;
   /** The entry open in the input, marked in the list. */
   editingPath?: string | undefined;
+  /** `e` on an entry. */
+  onEdit: (entry: TodayEntry) => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const titleId = useId();
   const [groups, setGroups] = useState<readonly TodayGroup[]>();
   const [today, setToday] = useState(() => localDate(new Date()));
@@ -56,56 +56,42 @@ export function TodayList({
     return () => clearInterval(timer);
   }, [load, today]);
 
+  const listGroups = useMemo<ListGroup[]>(
+    () =>
+      (groups ?? []).map((group) => ({
+        key: group.project?.slug ?? "",
+        heading:
+          group.project === undefined ? (
+            t("capture.today.inbox")
+          ) : (
+            <>
+              <bdi dir="auto">{group.project.name}</bdi>{" "}
+              <bdi className="token" dir="ltr">{`#${group.project.slug}`}</bdi>
+            </>
+          ),
+        entries: group.entries,
+      })),
+    [groups, t],
+  );
+
   if (groups === undefined) return null;
   return (
     <section className="today" aria-labelledby={titleId}>
       <h3 id={titleId} className="today-title">
         {t("capture.today.title")}
       </h3>
-      {groups.length === 0 ? <p className="today-empty">{t("capture.today.empty")}</p> : null}
-      {groups.map((group) => (
-        <section
-          key={group.project?.slug ?? ""}
-          className="today-group"
-          aria-label={group.project?.name ?? t("capture.today.inbox")}
-        >
-          <h4 className="today-project">
-            {group.project === undefined ? (
-              t("capture.today.inbox")
-            ) : (
-              <>
-                <bdi dir="auto">{group.project.name}</bdi>{" "}
-                <bdi className="token" dir="ltr">{`#${group.project.slug}`}</bdi>
-              </>
-            )}
-          </h4>
-          <ul className="today-entries">
-            {group.entries.map((entry) => {
-              const editing = entry.path === editingPath;
-              const label =
-                i18n.language === "ar" ? entry.typeLabel.labelAr : entry.typeLabel.label;
-              return (
-                <li
-                  key={entry.path}
-                  className="today-entry"
-                  aria-current={editing ? "true" : undefined}
-                >
-                  <span className="today-type">{label}</span>
-                  <span className="today-body" dir="auto">
-                    {firstLine(entry.body)}
-                  </span>
-                  <time className="today-time" dir="ltr" dateTime={entry.occurred}>
-                    {whenShown(entry, today)}
-                  </time>
-                  {editing ? (
-                    <span className="visually-hidden">{t("capture.today.editing")}</span>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
+      {groups.length === 0 ? (
+        <p className="today-empty">{t("capture.today.empty")}</p>
+      ) : (
+        <EntryList
+          groups={listGroups}
+          labelledBy={titleId}
+          markedPath={editingPath}
+          markedLabel={t("capture.today.editing")}
+          whenShown={(entry) => whenShown(entry, today)}
+          onEdit={onEdit}
+        />
+      )}
     </section>
   );
 }

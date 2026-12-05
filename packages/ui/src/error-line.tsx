@@ -14,6 +14,7 @@ const EXPLAINED: readonly string[] = [
   "VAULT_FOLDER_NOT_EMPTY",
   "VAULT_FILE_EXISTS",
   "VAULT_FILE_CHANGED",
+  "VAULT_FILE_NOT_FOUND",
 ] satisfies readonly Explained[];
 
 /** The code of a failed call: an NgzError's own, else `API_FAILED`. */

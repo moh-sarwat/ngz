@@ -22,6 +22,8 @@ export const en = {
     VAULT_FILE_EXISTS: "That's already taken.",
     VAULT_FILE_CHANGED:
       "The file changed on disk while you were editing, so NGZ didn't save over it. Your text is still here.",
+    VAULT_FILE_NOT_FOUND:
+      "That entry isn't in the vault any more. It may have been moved or deleted outside NGZ.",
     other: "Something went wrong.",
   },
   /** The capture screen, the app's home (ADR-0023). */
@@ -84,9 +86,13 @@ export const en = {
     /** Editing the newest entry with ↑ (ADR-0023 §4). Each is followed by its key. */
     editing: {
       notice: "Editing your last entry.",
+      /** After E on an entry in a list (ADR-0024). */
+      noticeList: "Editing the entry you chose.",
       save: "Save over it",
       cancel: "Cancel",
       nothing: "There's no entry to edit yet.",
+      /** E pressed on a list item while the input holds text; nothing is replaced. */
+      inputBusy: "Save or clear what's in the input first, then press E again.",
     },
     /** The list under the input: logged today or happened today. */
     today: {
@@ -95,6 +101,21 @@ export const en = {
       inbox: "Inbox",
       /** Read out for the entry being edited. */
       editing: "(editing)",
+    },
+  },
+  /** Lists of entries (ADR-0024). */
+  list: {
+    /** The fields of an entry opened in place with Enter. */
+    details: {
+      type: "Type",
+      project: "Project",
+      inbox: "Inbox",
+      occurred: "Happened",
+      created: "Logged",
+      due: "Due",
+      owner: "Owner",
+      people: "People",
+      tags: "Tags",
     },
   },
   /** The first-run screens (docs/SPEC.md "First run", ADR-0022). */
@@ -183,7 +204,7 @@ export const en = {
       palette: { open: "Command palette" },
       search: { open: "Search" },
       help: { shortcuts: "Show these shortcuts" },
-      dialog: { close: "Close a window like this one" },
+      dialog: { close: "Close a window like this one, or fold an open entry" },
       input: { focus: "Go to the input", leave: "Leave the input, or cancel an edit" },
       go: { capture: "Go to Capture", project: "Go to a project", timeline: "Go to Timeline" },
       language: { switch: "Switch between English and Arabic" },

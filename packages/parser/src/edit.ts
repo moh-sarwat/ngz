@@ -64,11 +64,17 @@ export function rebuildText(vault: CaptureVault, entry: EntryFrontmatter, body: 
   return text === "" ? tokens.join(" ") : `${text} ${tokens.join(" ")}`;
 }
 
-/** Reads an entry to edit. Throws `VAULT_FILE_INVALID` if it does not parse. */
+/**
+ * Reads an entry to edit. Throws `VAULT_FILE_NOT_FOUND` if it is not there and
+ * `VAULT_FILE_INVALID` if it does not parse.
+ */
 export async function readEntryForEdit(vault: CaptureVault, path: string): Promise<EntryForEdit> {
   const read = await readEntry(vault.vault, path);
   if (!read.ok) {
-    throw new NgzError("VAULT_FILE_INVALID", `${read.problem.path}: ${read.problem.message}`);
+    // Gone (moved, trashed, synced away) is not the same as broken.
+    const code =
+      read.problem.code === "FILE_MISSING" ? "VAULT_FILE_NOT_FOUND" : "VAULT_FILE_INVALID";
+    throw new NgzError(code, `${read.problem.path}: ${read.problem.message}`);
   }
   const { data, body, hash } = read.file;
   return { path: read.file.path, hash, entry: data, text: rebuildText(vault, data, body) };

@@ -27,7 +27,7 @@ shortcuts:
 | Command palette | `Mod+K` | `palette.open` |
 | Search | `/` | `search.open` |
 | Show these shortcuts | `?` | `help.shortcuts` |
-| Close a window like this one | `Esc` | `dialog.close` |
+| Close a window like this one, or fold an open entry | `Esc` | `dialog.close` |
 | Go to the input | `N` | `input.focus` |
 | Go to Capture | `G C` | `go.capture` |
 | Go to a project | `G P` | `go.project` |

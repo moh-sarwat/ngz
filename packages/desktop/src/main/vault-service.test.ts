@@ -245,6 +245,18 @@ describe("today and editing (M1.7b)", () => {
     await waitFor(async () => expect(await empty.latest()).toEqual({}));
   });
 
+  it("reads any entry by its path as text, and says when it is gone", async () => {
+    const svc = await open();
+    const first = await svc.capture("#atlas !a send the contract @sara", at(9));
+    await svc.capture("!n walrus", at(10));
+    const read = await svc.read(first.path);
+    expect(apiCalls["entry.read"].output.safeParse(read).success).toBe(true);
+    expect(read.entry).toMatchObject({ path: first.path });
+    expect(read.entry.text).toBe("send the contract @sara #atlas !action");
+    await rm(join(vault, first.path));
+    await expect(svc.read(first.path)).rejects.toMatchObject({ code: "VAULT_FILE_NOT_FOUND" });
+  });
+
   it("saves an edit over the same file, indexes it and reports it", async () => {
     const svc = await open();
     const saved = await svc.capture("!n walrus", at(9));

@@ -62,6 +62,7 @@ day. Later tasks add the rest of the approved stack as they first use it, and re
 | @testing-library/react | 16.3.3 | `@ngz/ui` `devDependencies` (M1.4a, ADR-0017) |
 | @testing-library/dom | 10.4.2 | `@ngz/ui` `devDependencies`, required by @testing-library/react (M1.4a, approved by Mohamed) |
 | jsdom | 31.0.1 | `@ngz/ui` `devDependencies`, the page for UI tests (M1.4a, ADR-0017) |
+| @tanstack/react-virtual | 3.14.32 (one dependency, @tanstack/virtual-core 3.19.17) | `@ngz/ui` `dependencies`, long lists (M1.8a, ADR-0024) |
 | IBM Plex Sans Arabic | 1.1.0 (`@ibm/plex-sans-arabic` on npm); Regular and SemiBold woff2 copied, not installed | `packages/ui/src/fonts/` with `OFL.txt` (M1.4b, ADR-0017) |
 | @types/node | 24.19.4 | root `devDependencies` (approved by Mohamed in M0.1) |
 | actions/checkout | v7.0.1 (`3d3c42e5aac5ba805825da76410c181273ba90b1`) | `.github/workflows/ci.yml` |
