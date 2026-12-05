@@ -45,7 +45,7 @@ shortcuts:
 | New line | `Shift+Enter` | `entry.newLine` |
 | Choose the highlighted suggestion, or accept the suggested chips | `Tab` | `entry.acceptChips` |
 | Save exactly as typed, without AI | `Mod+Enter` | `entry.saveAsTyped` |
-| Create the project named after # and save into it | `Alt+Enter` | `entry.createProject` |
+| Create a project: the one named after #, or in the project list | `Alt+Enter` | `entry.createProject` |
 | Edit your last entry (input empty) | `Up` | `entry.editLast` |
 | Leave the input, cancel an edit, or hide suggestions | `Esc` | `input.leave` |
 
@@ -68,6 +68,7 @@ shortcuts:
 | Action | Keys | Id |
 | --- | --- | --- |
 | Set the project's status | `S` | `project.setStatus` |
+| Rename the project | `R` | `project.rename` |
 
 ## When setting up NGZ
 

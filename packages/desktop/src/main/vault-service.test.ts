@@ -628,6 +628,66 @@ describe("setting a status (M1.9b)", () => {
   });
 });
 
+describe("renaming a project (M1.9c)", () => {
+  it("changes only the name, keeping the file's other keys and body", async () => {
+    const svc = await open();
+    const result = await svc.renameProject({ slug: "harbor", name: "مرفأ الشريك" });
+    expect(apiCalls["project.rename"].output.safeParse(result).success).toBe(true);
+    expect(result).toMatchObject({ path: "projects/harbor.md", entries: 0 });
+    const text = await readFile(join(vault, "projects/harbor.md"), "utf8");
+    expect(text).toContain("name: مرفأ الشريك");
+    expect(text).toContain("aliases: [harbor, partner api]");
+    expect(text).toContain("Fictional example project");
+    expect(changed()).toContain("projects/harbor.md");
+    expect(svc.projectList().projects.find((p) => p.slug === "harbor")?.name).toBe("مرفأ الشريك");
+    // Not in the undo history (ADR-0025 §4).
+    expect(await svc.undo()).toEqual({});
+  });
+
+  it("writes nothing when neither the name nor the slug changes", async () => {
+    const svc = await open();
+    const before = await readFile(join(vault, "projects/harbor.md"), "utf8");
+    const result = await svc.renameProject({
+      slug: "harbor",
+      name: "Harbor partner integration",
+      newSlug: "harbor",
+    });
+    expect(result.entries).toBe(0);
+    expect(await readFile(join(vault, "projects/harbor.md"), "utf8")).toBe(before);
+    expect(changed()).toEqual([]);
+  });
+
+  it("runs a slug rename like the CLI, then sets the name; #newslug works next", async () => {
+    const svc = await open();
+    const atlasEntries = svc.projectView("atlas").timeline.length;
+    const result = await svc.renameProject({ slug: "atlas", name: "Orion", newSlug: "orion" });
+    expect(result).toMatchObject({ path: "projects/orion.md", entries: atlasEntries });
+    expect(result.project).toMatchObject({ slug: "orion", name: "Orion" });
+    expect(result.project.aliases).toContain("atlas");
+    // Never deleted: the old project file is in the trash.
+    expect(await readFile(join(vault, ".trash/projects/atlas.md"), "utf8")).toContain("atlas");
+    expect(svc.projectView("orion").timeline).toHaveLength(atlasEntries);
+    expect(() => svc.projectView("atlas")).toThrow(
+      expect.objectContaining({ code: "VAULT_FILE_NOT_FOUND" }),
+    );
+    expect(changed()).toEqual(expect.arrayContaining(["projects/atlas.md", "projects/orion.md"]));
+    const next = await svc.capture("#orion !n first under the new name", now);
+    expect(next.entry.project).toBe("orion");
+  });
+
+  it("refuses a taken slug or a missing project and changes nothing", async () => {
+    const svc = await open();
+    await expect(
+      svc.renameProject({ slug: "atlas", name: "Atlas", newSlug: "harbor" }),
+    ).rejects.toMatchObject({ code: "VAULT_FILE_EXISTS" });
+    await expect(svc.renameProject({ slug: "nowhere", name: "X" })).rejects.toMatchObject({
+      code: "VAULT_FILE_NOT_FOUND",
+    });
+    expect(svc.projectView("atlas").project.slug).toBe("atlas");
+    expect(changed()).toEqual([]);
+  });
+});
+
 describe("suggestions in the capture input (M1.7c)", () => {
   it("gives the projects not archived, the types and the people, with aliases", async () => {
     await writeFile(

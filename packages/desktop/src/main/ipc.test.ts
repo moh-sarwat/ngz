@@ -24,6 +24,9 @@ function setup(run: ApiHandlers["app.info"] = () => info) {
     "project.setStatus": vi.fn(() => {
       throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
     }),
+    "project.rename": vi.fn(() => {
+      throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
+    }),
     "entry.capture": vi.fn(() => {
       throw new NgzError("VAULT_NOT_OPEN", "no vault is open");
     }),
@@ -165,6 +168,10 @@ describe("handleCall", () => {
       ["project.setStatus", { slug: "../etc", status: "done", text: "x" }],
       ["project.setStatus", { slug: "atlas", status: "finished", text: "x" }],
       ["project.setStatus", { slug: "atlas", status: "done", text: "  " }],
+      ["project.rename", { slug: "../etc", name: "x" }],
+      ["project.rename", { slug: "atlas", name: "  " }],
+      ["project.rename", { slug: "atlas", name: "x", newSlug: "../etc" }],
+      ["project.rename", { slug: "atlas", name: "x", newSlug: "Orion" }],
     ] as const) {
       const result = await handleCall(handlers, method, input, context);
       expect(result).toMatchObject({ ok: false, error: { code: "API_INPUT_INVALID" } });
@@ -174,6 +181,7 @@ describe("handleCall", () => {
     expect(handlers["project.add"]).not.toHaveBeenCalled();
     expect(handlers["project.view"]).not.toHaveBeenCalled();
     expect(handlers["project.setStatus"]).not.toHaveBeenCalled();
+    expect(handlers["project.rename"]).not.toHaveBeenCalled();
   });
 
   it("logs an unexpected error and returns API_FAILED without its details", async () => {
