@@ -117,6 +117,41 @@ export const en = {
       people: "People",
       tags: "Tags",
     },
+    /** The box under an entry that X, T, P or D opens (ADR-0024). */
+    panel: {
+      save: "Save",
+      cancel: "Cancel",
+    },
+    /** X: resolve an open loop with a note. */
+    resolve: {
+      label: "How was it resolved?",
+      placeholder: "Leave it empty to just mark it resolved",
+      /** The note saved when the box is left empty; the loop's first line follows. */
+      fallback: "Resolved: {{line}}",
+      notOpen: "Only an open loop can be resolved, and this entry isn't one.",
+    },
+    /** T: change the type. */
+    changeType: {
+      label: "Change the type",
+      /** Press the letter beside a type to pick it. */
+      help: "Press a type's letter, or use the arrows and Enter.",
+      system: "This entry's type can't be changed.",
+    },
+    /** P: move to another project. */
+    changeProject: {
+      label: "Move to project",
+      inbox: "No project (Inbox)",
+      none: "No project matches.",
+    },
+    /** D: change the due date, or when it happened. */
+    changeDate: {
+      due: "Due date",
+      occurred: "When it happened",
+      placeholder: "today, tomorrow, fri, 12-10…",
+      unreadable: "NGZ can't read that as a date.",
+      empty: "Type a date first.",
+      clearsDue: "Leave it empty to remove the due date.",
+    },
   },
   /** The first-run screens (docs/SPEC.md "First run", ADR-0022). */
   firstRun: {

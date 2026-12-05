@@ -93,6 +93,34 @@ export const ar: Messages = {
       people: "الأشخاص",
       tags: "الوسوم",
     },
+    panel: {
+      save: "حفظ",
+      cancel: "إلغاء",
+    },
+    resolve: {
+      label: "كيف أُغلقت؟",
+      placeholder: "اتركه فارغًا لتعليمها مغلقة فقط",
+      fallback: "أُغلقت: {{line}}",
+      notOpen: "لا يُغلق إلا ما كان مسألة مفتوحة، وهذا العنصر ليس كذلك.",
+    },
+    changeType: {
+      label: "تغيير النوع",
+      help: "اضغط حرف النوع، أو استخدم الأسهم ثم Enter.",
+      system: "لا يمكن تغيير نوع هذا العنصر.",
+    },
+    changeProject: {
+      label: "النقل إلى مشروع",
+      inbox: "بلا مشروع (صندوق الوارد)",
+      none: "لا يوجد مشروع مطابق.",
+    },
+    changeDate: {
+      due: "الموعد",
+      occurred: "متى حدث",
+      placeholder: "اليوم، غدًا، الجمعة، 12-10…",
+      unreadable: "لا يستطيع NGZ قراءة هذا كتاريخ.",
+      empty: "اكتب تاريخًا أولًا.",
+      clearsDue: "اتركه فارغًا لإزالة الموعد.",
+    },
   },
   firstRun: {
     welcome: {

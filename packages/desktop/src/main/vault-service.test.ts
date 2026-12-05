@@ -285,3 +285,83 @@ describe("today and editing (M1.7b)", () => {
     expect(await readFile(path, "utf8")).toContain("seal");
   });
 });
+
+describe("changing entries (M1.8b)", () => {
+  const at = (h: number, m = 0) => new Date(2027, 0, 15, h, m, 0);
+
+  it("offers the vault's types and its open projects by name", async () => {
+    const svc = await open();
+    const choices = svc.choices();
+    expect(apiCalls["entry.choices"].output.safeParse(choices).success).toBe(true);
+    expect(choices.types.map((t) => t.key)).toEqual([
+      "update",
+      "blocker",
+      "decision",
+      "meeting",
+      "discussion",
+      "objection",
+      "risk",
+      "action",
+      "waiting",
+      "note",
+    ]);
+    expect(choices.types.find((t) => t.key === "action")).toMatchObject({
+      letter: "a",
+      loop: true,
+      due: true,
+    });
+    expect(choices.projects).toEqual([
+      { slug: "atlas", name: "Atlas checkout redesign" },
+      { slug: "harbor", name: "Harbor partner integration" },
+    ]);
+  });
+
+  it("reads a date the way ^ and due: do", async () => {
+    const svc = await open();
+    expect(svc.readDate({ text: "yesterday", direction: "past" }, at(9))).toEqual({
+      date: { date: "2027-01-14" },
+    });
+    expect(svc.readDate({ text: "nonsense", direction: "future" }, at(9))).toEqual({});
+  });
+
+  it("marks open loops in today's list, and a resolved one no longer", async () => {
+    const svc = await open();
+    const loop = await svc.capture("#harbor !b keys missing", at(9));
+    await svc.capture("#harbor !n just a note", at(10));
+    const openOf = () =>
+      Object.fromEntries(
+        svc.today(at(12)).groups.flatMap((g) => g.entries.map((e) => [e.body.trim(), e.open])),
+      );
+    expect(openOf()).toEqual({ "keys missing": true, "just a note": false });
+
+    const resolved = await svc.resolve({ path: loop.path, text: "keys arrived" }, at(11));
+    expect(apiCalls["entry.resolve"].output.safeParse(resolved).success).toBe(true);
+    expect(resolved.entry).toMatchObject({ type: "resolution", resolves: loop.entry.id });
+    expect(changed()).toContain(resolved.path);
+    expect(openOf()).toMatchObject({ "keys missing": false, "keys arrived": false });
+    await expect(svc.resolve({ path: loop.path, text: "again" }, at(12))).rejects.toMatchObject({
+      code: "VAULT_DATA_INVALID",
+    });
+  });
+
+  it("changes one field, indexes it and tells the UI; an unchanged value writes nothing", async () => {
+    const svc = await open();
+    const saved = await svc.capture("!n call the vendor", at(9));
+    changes = [];
+    const r = await svc.change(
+      { path: saved.path, change: { field: "type", type: "action" } },
+      at(10),
+    );
+    expect(apiCalls["entry.change"].output.safeParse(r).success).toBe(true);
+    expect(r).toMatchObject({ changed: true, path: saved.path });
+    // Told at once, not only when the watcher catches up (it may also still report the capture).
+    expect(changed()).toContain(saved.path);
+    expect(svc.today(at(12)).groups[0]?.entries[0]).toMatchObject({ type: "action", open: true });
+
+    const file = join(vault, saved.path);
+    const before = await readFile(file, "utf8");
+    const same = await svc.change({ path: saved.path, change: { field: "type", type: "action" } });
+    expect(same.changed).toBe(false);
+    expect(await readFile(file, "utf8")).toBe(before);
+  });
+});

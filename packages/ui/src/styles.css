@@ -626,3 +626,87 @@ bdi.token {
 .entry-details-fields dd {
   margin: 0;
 }
+
+/* Colour marks open loops, and nothing else in a list (docs/SPEC.md "UX & keyboard"). */
+.entry-row[data-open="true"] .entry-row-type {
+  color: var(--accent);
+  font-weight: var(--weight-strong);
+}
+
+/* Why an entry can't take the action asked for (x on a closed entry, t on a system type). */
+.entry-notice {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: calc(72px + var(--space-3));
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-small);
+}
+
+/* The box under an entry that x, t, p or d opens (ADR-0024 addendum). */
+.entry-panel {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-2) var(--space-1);
+  margin-inline-start: calc(72px + var(--space-3));
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.entry-panel > p {
+  margin: 0;
+}
+
+.entry-panel-label {
+  font-weight: var(--weight-strong);
+}
+
+.entry-panel-help,
+.entry-panel-keys,
+.entry-panel-read {
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-small);
+}
+
+.entry-panel-read {
+  min-block-size: var(--line-small);
+}
+
+.entry-panel-input {
+  inline-size: 100%;
+}
+
+.entry-panel-options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-block-size: 240px;
+  overflow-y: auto;
+}
+
+.entry-panel-options:focus {
+  outline: none;
+}
+
+.entry-panel-option {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border-radius: 2px;
+  cursor: default;
+}
+
+.entry-panel-option[aria-selected="true"] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.entry-panel-option kbd {
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  color: var(--text-muted);
+}

@@ -7,9 +7,13 @@ import {
   CaptureHint,
   CapturePreview,
   CaptureWarning,
+  EntryChange,
   EntryForEdit,
   EntryPath,
+  ProjectChoice,
+  ReadDate,
   TodayGroup,
+  TypeChoice,
 } from "./capture.js";
 import { EntryFrontmatter } from "./entry.js";
 import { NgzErrorCode } from "./errors.js";
@@ -171,6 +175,52 @@ export const apiCalls = {
       warnings: z.array(CaptureWarning),
       peopleAdded: z.array(Handle),
     }),
+  },
+  /**
+   * What `t` and `p` offer (ADR-0024): the types in types.yaml's order, and the projects not
+   * archived, by name. Read again when `vault.changed` names types.yaml or a project.
+   */
+  "entry.choices": {
+    input: z.strictObject({}),
+    output: z.strictObject({ types: z.array(TypeChoice), projects: z.array(ProjectChoice) }),
+  },
+  /**
+   * Reads a date from words, as `^` (`past`) or `due:` (`future`) would, for `d`'s box; asked
+   * on every keystroke. A due date has no time. `date` is absent when the words are no date.
+   */
+  "entry.readDate": {
+    input: z.strictObject({ text: z.string().max(200), direction: z.enum(["past", "future"]) }),
+    output: z.strictObject({ date: ReadDate.optional() }),
+  },
+  /**
+   * Changes one field of an entry: `t`, `p` or `d` in a list (ADR-0024). The file keeps its
+   * name and every other field, and `edited` is set. `changed` is false when the field
+   * already had that value, so the file was left alone. `VAULT_FILE_NOT_FOUND` if the entry
+   * is gone; `VAULT_DATA_INVALID` for a type or project the vault does not have, a system
+   * type on either side, or a due date on a type without one.
+   */
+  "entry.change": {
+    input: z.strictObject({ path: EntryPath, change: EntryChange }),
+    output: z.strictObject({
+      path: z.string().min(1),
+      entry: EntryFrontmatter,
+      changed: z.boolean(),
+    }),
+  },
+  /**
+   * Resolves an open loop: `x` in a list (ADR-0024 §6). Saves a new `resolution` entry with
+   * `resolves` set to the loop's id, in the loop's project, with `text` as its body.
+   * `VAULT_FILE_NOT_FOUND` if the loop is gone; `VAULT_DATA_INVALID` if it is not open.
+   */
+  "entry.resolve": {
+    input: z.strictObject({
+      path: EntryPath,
+      text: z
+        .string()
+        .max(100_000)
+        .refine((t) => t.trim() !== "", "there is no text to save"),
+    }),
+    output: z.strictObject({ path: z.string().min(1), entry: EntryFrontmatter }),
   },
 } as const;
 

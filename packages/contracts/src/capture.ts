@@ -5,7 +5,8 @@
 import { z } from "zod";
 import { EntrySummary } from "./derived.js";
 import { Problem } from "./errors.js";
-import { Handle, Slug } from "./primitives.js";
+import { DateOnly, Handle, Slug } from "./primitives.js";
+import { TypeKey } from "./type-def.js";
 
 /** A type that has a due date, for "use !a (action) or !w (waiting)". */
 export const DueTypeRef = z.strictObject({ key: z.string().min(1), letter: z.string().min(1) });
@@ -89,6 +90,8 @@ export type CapturePreview = z.infer<typeof CapturePreview>;
 export const TodayEntry = EntrySummary.extend({
   /** `label` and `label_ar` from types.yaml; a type not listed there shows its key. */
   typeLabel: z.strictObject({ label: z.string().min(1), labelAr: z.string().min(1) }),
+  /** An open loop: its type is a loop and no entry resolves it yet, so `x` can resolve it. */
+  open: z.boolean(),
 });
 export type TodayEntry = z.infer<typeof TodayEntry>;
 
@@ -118,3 +121,39 @@ export const EntryForEdit = z.strictObject({
   text: z.string(),
 });
 export type EntryForEdit = z.infer<typeof EntryForEdit>;
+
+/** A type `t` can change an entry to (ADR-0024): each type in types.yaml, never a system one. */
+export const TypeChoice = z.strictObject({
+  key: TypeKey,
+  label: z.string().min(1),
+  labelAr: z.string().min(1),
+  letter: z.string().regex(/^[a-z]$/),
+  /** An open loop until resolved. */
+  loop: z.boolean(),
+  /** Has a due date, so `d` changes it instead of when the entry happened. */
+  due: z.boolean(),
+});
+export type TypeChoice = z.infer<typeof TypeChoice>;
+
+/** A project `p` can move an entry to: each project not archived. */
+export const ProjectChoice = z.strictObject({ slug: Slug, name: z.string().min(1) });
+export type ProjectChoice = z.infer<typeof ProjectChoice>;
+
+/** `HH:MM`, 24-hour. */
+const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "must be a time as HH:MM");
+
+/** A local date read from words like "fri" or "أمس", with the time when one was said. */
+export const ReadDate = z.strictObject({ date: DateOnly, time: ClockTime.optional() });
+export type ReadDate = z.infer<typeof ReadDate>;
+
+/** The one field `t`, `p` or `d` changes on a list entry (ADR-0024 §7 and its addendum). */
+export const EntryChange = z.discriminatedUnion("field", [
+  z.strictObject({ field: z.literal("type"), type: TypeKey }),
+  /** `null` moves the entry to the Inbox. */
+  z.strictObject({ field: z.literal("project"), project: Slug.nullable() }),
+  /** Only on a type with a due date; `null` removes it. */
+  z.strictObject({ field: z.literal("due"), due: DateOnly.nullable() }),
+  /** When it happened. With no time, the entry keeps its clock time. */
+  z.strictObject({ field: z.literal("occurred"), when: ReadDate }),
+]);
+export type EntryChange = z.infer<typeof EntryChange>;

@@ -13,10 +13,13 @@ import { createProject, VaultIndex, type VaultWatcher, watchVault } from "@ngz/c
 import {
   type CaptureVault,
   captureEntry,
+  changeEntry,
   editEntry,
   loadCaptureVault,
   previewEntry,
+  readDateText,
   readEntryForEdit,
+  resolveEntry,
 } from "@ngz/parser";
 
 export interface VaultServiceOptions {
@@ -111,6 +114,7 @@ export class VaultService {
     const entries = this.index.dayEntries({ start: start.getTime(), end: end.getTime() });
     // Entries come newest logged first, so groups are made in the order wanted.
     const groups = new Map<string | undefined, TodayGroup>();
+    const open = this.openIds();
     for (const entry of entries) {
       let group = groups.get(entry.project);
       if (group === undefined) {
@@ -121,7 +125,7 @@ export class VaultService {
         }
         groups.set(entry.project, group);
       }
-      group.entries.push(this.withLabel(entry));
+      group.entries.push({ ...this.withLabel(entry), open: open.has(entry.id) });
     }
     const inbox = groups.get(undefined);
     groups.delete(undefined);
@@ -166,6 +170,65 @@ export class VaultService {
       warnings,
       peopleAdded: saved.peopleAdded,
     };
+  }
+
+  /** What `t` and `p` offer: the types in types.yaml's order, open projects by name. */
+  choices(): ApiOutput<"entry.choices"> {
+    const types = this.context.types.map((t) => ({
+      key: t.key,
+      label: t.label,
+      labelAr: t.label_ar,
+      letter: t.letter,
+      loop: t.loop,
+      due: t.fields?.includes("due") ?? false,
+    }));
+    const projects = this.context.projects
+      .filter((p) => p.archived !== true)
+      .map((p) => ({ slug: p.slug, name: p.name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { types, projects };
+  }
+
+  /** Reads a date for `d`'s box, as `^` or `due:` would. */
+  readDate(input: ApiInput<"entry.readDate">, now?: Date): ApiOutput<"entry.readDate"> {
+    const date = readDateText(this.context, input.text, input.direction, now);
+    return date === undefined ? {} : { date };
+  }
+
+  /** Changes one field: `t`, `p` or `d` (ADR-0024). The index has it when this returns. */
+  async change(input: ApiInput<"entry.change">, now?: Date): Promise<ApiOutput<"entry.change">> {
+    const saved = await changeEntry(this.context, input.path, input.change, now);
+    if (saved.changed) await this.indexSaved(saved.path, "a change");
+    return saved;
+  }
+
+  /** Resolves an open loop with a `resolution` entry: `x` (ADR-0024 §6). */
+  async resolve(input: ApiInput<"entry.resolve">, now?: Date): Promise<ApiOutput<"entry.resolve">> {
+    const open = this.openIds();
+    const saved = await resolveEntry(
+      this.context,
+      input.path,
+      input.text,
+      (id) => open.has(id),
+      now,
+    );
+    await this.indexSaved(saved.path, "resolving a loop");
+    return saved;
+  }
+
+  /** Ids of the open loops, from the index. */
+  private openIds(): Set<string> {
+    return new Set(this.index.openLoops().map((e) => e.id));
+  }
+
+  /** Puts a saved file in the index and tells the windows; a failure is logged, not thrown. */
+  private async indexSaved(path: string, what: string): Promise<void> {
+    try {
+      await this.index.update([path]);
+    } catch (error) {
+      this.options.log(`updating the index after ${what} failed`, error);
+    }
+    this.options.onChanged([path]);
   }
 
   private withLabel(entry: EntrySummary) {
