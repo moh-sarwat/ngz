@@ -11,6 +11,7 @@ import {
   type EntryFrontmatter,
   type EntrySource,
   NgzError,
+  type Person,
   type Problem,
   type ProjectFrontmatter,
   resolveVaultConfig,
@@ -51,6 +52,8 @@ export interface CaptureVault {
   readonly types: readonly TypeDef[];
   /** Every project file's frontmatter, archived ones included. */
   readonly projects: readonly ProjectFrontmatter[];
+  /** people.yaml as read; empty when it could not be read. For suggestions after `@`. */
+  readonly people: readonly Person[];
   /** ngz.yaml's date order and week start, for reading dates outside a line (`d`). */
   readonly dateLocale: DateLocale;
 }
@@ -91,6 +94,7 @@ export async function loadCaptureVault(vault: string): Promise<CaptureVault> {
     shortcuts: settings.shortcuts,
     types: types.file.data,
     projects: projectData,
+    people: listed,
     dateLocale: settings.locale,
   };
 }
@@ -135,6 +139,7 @@ export async function captureEntry(
     people: result.people,
     owner: result.owner,
     due: result.due,
+    status: result.status,
     tags: result.tags,
     source: options.source,
     // Reviewed only when every field set was typed as a token, the type included.
@@ -193,6 +198,7 @@ export function previewEntry(vault: CaptureVault, input: string, now?: Date): Ca
     preview.when = { value: time === undefined ? date : `${date}T${time}`, by: by("when") };
   }
   if (result.due !== undefined) preview.due = { value: result.due, by: by("due") };
+  if (result.status !== undefined) preview.status = result.status;
   if (result.project === undefined) {
     const unknown = result.tokens.find(
       (t) => t.kind === "project" && t.value === undefined && t.ambiguous !== true,
@@ -238,6 +244,10 @@ export function captureHints(result: ParseResult, dueTypes: readonly DueTypeRef[
       hints.push({ code: "PROJECT_NOT_MATCHED", raw });
     } else if (token.kind === "type" && token.value === undefined) {
       hints.push({ code: "TYPE_NOT_MATCHED", raw });
+    } else if (token.kind === "type" && token.value === "status" && result.type !== "status") {
+      hints.push({ code: "STATUS_NOT_READ", raw });
+    } else if (token.kind === "type" && token.value === "resolution") {
+      hints.push({ code: "RESOLUTION_TYPED", raw });
     } else if ((token.kind === "when" || token.kind === "due") && token.date === undefined) {
       hints.push({ code: "DATE_UNREADABLE", raw });
     } else if (token.kind === "due") {

@@ -131,3 +131,37 @@ test("↑ edits the newest entry in place; Esc cancels", async () => {
   await expect(box).toBeFocused();
   expect(await entryTexts()).toEqual(texts);
 });
+
+test("suggestions after # and ! fill in the token; !status at risk sets the status", async () => {
+  const win = await app.firstWindow();
+  const box = win.getByRole("textbox", { name: "New entry" });
+  await box.pressSequentially("#atl");
+  const list = win.getByRole("listbox", { name: "Suggestions" });
+  await expect(list).toContainText("#atlas");
+  await box.press("Tab");
+  await expect(box).toHaveValue("#atlas ");
+  // Not "!risk": the example vault has a type called risk, so that word is already whole.
+  await box.pressSequentially("!at-r");
+  await expect(list).toContainText("!status at-risk");
+  await box.press("Enter");
+  await expect(box).toHaveValue("#atlas !status at-risk ");
+  await box.pressSequentially("e2e vendor late");
+  await box.press("Enter");
+  await expect(win.getByRole("status").locator("p").first()).toHaveText("Saved in #atlas");
+  const saved = (await entryTexts()).find((t) => t.includes("e2e vendor late"));
+  expect(saved).toContain("type: status");
+  expect(saved).toContain("status: at-risk");
+});
+
+test("!status with no status word still saves, with a hint", async () => {
+  const win = await app.firstWindow();
+  const box = win.getByRole("textbox", { name: "New entry" });
+  await box.pressSequentially("#atlas !status Pending e2e");
+  await box.press("Escape");
+  await box.focus();
+  await box.press("Enter");
+  await expect(win.getByRole("status").locator("p").first()).toHaveText("Saved in #atlas");
+  const saved = (await entryTexts()).find((t) => t.includes("Pending e2e"));
+  expect(saved).toContain("type: note");
+  expect(saved).toContain("!status Pending e2e");
+});

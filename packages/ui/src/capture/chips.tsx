@@ -7,7 +7,8 @@ import { useTranslation } from "react-i18next";
 interface Chip {
   readonly key: string;
   /** What the chip is, for screen readers: "Project". */
-  readonly kind: "project" | "type" | "person" | "when" | "due" | "tag";
+  readonly kind: "project" | "type" | "status" | "person" | "when" | "due" | "tag";
+  /** For `status`, the status key; the chip shows its name in the app's language. */
   readonly text: string;
   readonly found: boolean;
   /** Shown on hover: a project's slug. */
@@ -30,6 +31,9 @@ export function chipsOf(preview: CapturePreview, language: string): Chip[] {
     const t = preview.type;
     const text = language === "ar" ? t.labelAr : t.label;
     chips.push({ key: "type", kind: "type", text, found: t.by === "rules" });
+  }
+  if (preview.status !== undefined) {
+    chips.push({ key: "status", kind: "status", text: preview.status, found: false });
   }
   for (const h of preview.people) {
     chips.push({ key: `person:${h}`, kind: "person", text: `@${h}`, found: false });
@@ -66,7 +70,7 @@ export function Chips({ preview }: { preview: CapturePreview }) {
       {chips.map((chip) => (
         <li key={chip.key} className={chip.found ? "chip found" : "chip"} title={chip.title}>
           <span className="chip-kind">{t(`capture.chips.${chip.kind}`)}</span>{" "}
-          <bdi>{chip.text}</bdi>
+          <bdi>{chip.kind === "status" ? t(`project.status.${chip.text}`) : chip.text}</bdi>
           {chip.found ? <span className="visually-hidden"> {t("capture.chips.found")}</span> : null}
         </li>
       ))}

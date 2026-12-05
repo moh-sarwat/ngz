@@ -53,6 +53,18 @@ const orchard = (name: string): CapturePreview => ({
   newProject: name,
 });
 
+/** What the input suggests after #, ! and @. */
+const WORDS = {
+  projects: [
+    { slug: "atlas", name: "Atlas checkout redesign", aliases: ["الدفع الجديد"] },
+    { slug: "harbor", name: "Harbor partner integration", aliases: [] },
+  ],
+  types: [
+    { key: "decision", label: "Decision", labelAr: "قرار", letter: "d", loop: false, due: false },
+  ],
+  people: [{ handle: "sara", name: "Sara Haddad", aliases: ["سارة"] }],
+};
+
 const capturedIn = (project?: string) => ({
   path: "entries/2026/12/x.md",
   entry: { project },
@@ -69,6 +81,7 @@ function client(answers: Answers) {
     "vault.status": async () => OPEN,
     "entry.preview": async () => EMPTY,
     "entry.today": async () => ({ groups: [] }),
+    "entry.vocabulary": async () => WORDS,
     ...answers,
   };
   const call = vi.fn((method: ApiMethod, input: unknown) => {
@@ -156,6 +169,8 @@ describe("capture screen", () => {
   it("drops a preview that answers after a newer one", async () => {
     let first: (p: CapturePreview) => void = () => {};
     const { api } = client({
+      // No suggestions, so the project name shows once, in its chip.
+      "entry.vocabulary": async () => ({ projects: [], types: [], people: [] }),
       "entry.preview": (input) =>
         (input as { text: string }).text === "#a"
           ? new Promise((resolve) => {
@@ -677,5 +692,94 @@ describe("editing an entry from today's list", () => {
     await toSecondEntry(box);
     key("e", "KeyE");
     expect(await screen.findByText(ar.capture.editing.noticeList)).toBeTruthy();
+  });
+});
+
+describe("suggestions while typing (M1.7c)", () => {
+  const list = () => screen.queryByRole("listbox", { name: en.capture.suggestions.label });
+  const options = () =>
+    [...(list()?.querySelectorAll("[role=option]") ?? [])].map((o) => o.textContent);
+  const key = async (on: Element, k: string, code = k) => {
+    fireEvent.keyDown(on, { key: k, code });
+    await act(async () => {});
+  };
+
+  it("lists matching projects after #, and Tab puts the chosen one in the text", async () => {
+    const { api, call } = client({});
+    const box = await show(api);
+    await type(box, "vendor late #");
+    expect(options()).toEqual([
+      "#atlas Atlas checkout redesign",
+      "#harbor Harbor partner integration",
+    ]);
+    expect(box.getAttribute("aria-activedescendant")).toBe(
+      list()?.querySelector("[aria-selected=true]")?.id,
+    );
+    await key(box, "ArrowDown");
+    await key(box, "Tab");
+    expect(box.value).toBe("vendor late #harbor ");
+    expect(list()).toBeNull();
+    expect(callsTo(call, "entry.capture")).toEqual([]);
+  });
+
+  it("Enter chooses while a token is half typed, and saves once it is whole", async () => {
+    const { api, call } = client({ "entry.capture": async () => capturedIn("atlas") });
+    const box = await show(api);
+    await type(box, "go live #at");
+    await key(box, "Enter");
+    expect(box.value).toBe("go live #atlas ");
+    expect(callsTo(call, "entry.capture")).toEqual([]);
+
+    // Typed whole, the word needs no list, and Enter saves.
+    await type(box, "go live #atlas");
+    expect(list()).toBeNull();
+    await key(box, "Enter");
+    expect(callsTo(call, "entry.capture")).toEqual([{ text: "go live #atlas" }]);
+  });
+
+  it("matches Arabic aliases and people, and offers the statuses after !", async () => {
+    const box = await show(client({}).api);
+    await type(box, "#الدفع");
+    expect(options()).toEqual(["#atlas Atlas checkout redesign"]);
+    await type(box, "ask @سا");
+    expect(options()).toEqual(["@sara Sara Haddad"]);
+    await type(box, "!risk");
+    expect(options()).toEqual(["!status at-risk At risk"]);
+    await key(box, "Tab");
+    expect(box.value).toBe("!status at-risk ");
+  });
+
+  it("shows no list for an entry opened to edit, so Esc still cancels the edit", async () => {
+    const { api } = client({
+      "entry.latest": async () => ({
+        entry: { path: "entries/2026/12/x.md", hash: "h", text: "vendor late !note" },
+      }),
+    });
+    const box = await show(api);
+    await key(box, "ArrowUp");
+    expect(box.value).toBe("vendor late !note");
+    expect(list()).toBeNull();
+    await key(box, "Escape");
+    expect(box.value).toBe("");
+  });
+
+  it("Esc hides the list and keeps the text and the cursor; typing shows it again", async () => {
+    const box = await show(client({}).api);
+    await type(box, "#a");
+    expect(list()).not.toBeNull();
+    await key(box, "Escape");
+    expect(list()).toBeNull();
+    expect(document.activeElement).toBe(box);
+    expect(box.value).toBe("#a");
+    await type(box, "#at");
+    expect(list()).not.toBeNull();
+  });
+
+  it("shows nothing outside a token, or for a name that matches nothing", async () => {
+    const box = await show(client({}).api);
+    await type(box, "plain words");
+    expect(list()).toBeNull();
+    await type(box, "#zzz");
+    expect(list()).toBeNull();
   });
 });

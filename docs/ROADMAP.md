@@ -124,6 +124,10 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.7b Today and editing.** Today's entries by project under the input (logged or
         happened today); `↑` in an empty input edits the newest entry in the vault, `Enter`
         saves over the same file, `Esc` cancels (ADR-0023 addendum).
+  - [x] **M1.7c Suggestions and `!status`.** After `#`, `!` and `@` a list offers projects,
+        types and statuses, and people; `Tab`/`Enter` choose, `Esc` hides. `!status at risk`
+        reads the status from the words; a line with no status word still saves, with a hint
+        (added after M1.9a, from Mohamed's testing; ADR-0023 addendum).
 - [x] **M1.8 Lists and entry actions.** Long lists stay fast; `j`/`k`/`Enter`/`e`; `x`
       resolves (a `resolution` entry); `t`/`p`/`d` change type, project, date; `Del` moves to
       the trash with an undo toast; `Ctrl/Cmd+Z` undoes.

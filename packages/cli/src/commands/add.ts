@@ -46,7 +46,7 @@ export async function add(args: string[], vault: string, io: Io): Promise<ExitCo
 /** `blocker in atlas · @sara · due 2026-12-10 · +legal`, or `note in the Inbox`. */
 function summary({ entry, parse }: Captured): string {
   const parts = [
-    `${entry.type} in ${entry.project ?? "the Inbox"}`,
+    `${entry.status === undefined ? entry.type : `${entry.type} ${entry.status}`} in ${entry.project ?? "the Inbox"}`,
     ...parse.people.map((h) => `@${h}`),
   ];
   if (parse.when !== undefined) parts.push(`on ${entry.occurred.slice(0, 16).replace("T", " ")}`);
@@ -61,6 +61,10 @@ function hintText(hint: CaptureHint): string {
       return `${hint.raw} names no project, or more than one; it stays in the text`;
     case "TYPE_NOT_MATCHED":
       return `${hint.raw} names no type; it stays in the text`;
+    case "STATUS_NOT_READ":
+      return `${hint.raw} needs a status after it (on track, at risk, blocked, paused or done); it stays in the text`;
+    case "RESOLUTION_TYPED":
+      return `${hint.raw} stays in the text: resolve an open loop from the app with x`;
     case "DATE_UNREADABLE":
       return `${hint.raw} is not a date I can read; it stays in the text`;
     case "DUE_SECOND":
