@@ -105,6 +105,7 @@ function client(answers: Partial<Record<ApiMethod, (input: unknown) => Promise<u
     "vault.status": async () => OPEN,
     "entry.preview": async () => ({ people: [], tags: [], hints: [] }),
     "entry.today": async () => ({ groups: [] }),
+    "entry.vocabulary": async () => ({ projects: [], types: [], people: [] }),
     "entry.choices": async () => ({ types: [], projects: [] }),
     "project.list": async () => ({ projects: PROJECTS }),
     "project.view": async () => ATLAS,

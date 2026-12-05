@@ -94,3 +94,35 @@ so a project or type token that matches more than one name is now marked `ambigu
 New bridge calls: `entry.today`, `entry.latest`, `entry.update` (its path must be under
 `entries/`). The index gains a `created_ms` column (index schema 5, rebuilt from the vault on
 first open; the vault format is unchanged), and `EntrySummary` gains `created`.
+
+## Addendum: suggestions and `!status` (M1.7c)
+
+Mohamed tried the app after M1.9a (2026-12-05): `#applepaynative !status Pending` failed to
+save with `VAULT_DATA_INVALID`, and the tokens were hard to learn without help. He chose to
+read status words after `!status`, and to add suggestions right after M1.9a. The choices:
+
+1. **`!status` reads the status from its first words** (Mohamed): on track, at risk, blocked,
+   paused or done, with a space or a hyphen, in English or Arabic (على المسار، معرّض للخطر،
+   متوقف، مُعلَّق، منجَز), ignoring case and marks. "On hold" counts as paused. The words stay
+   in the text: they are the status's note, and the file reads naturally outside NGZ.
+2. **A line always saves.** `!status` with no status after it, like "Pending", is not used:
+   it stays in the text, the line is saved with the type the rules or the fallback give, and
+   a hint lists the five statuses (`STATUS_NOT_READ`). `!resolution` is never used from a
+   line, since it needs the loop it resolves; its hint says to press `x` on the loop
+   (`RESOLUTION_TYPED`). An edit never turns an entry into a system type either: the token
+   stays in the text.
+3. **Suggestions after `#`, `!` and `@`** (Mohamed). While the cursor is in such a word, a
+   list under the input offers the projects not archived, the types (then the five statuses
+   as `!status at-risk` and so on), or the people. A name, alias, key, slug, handle or letter
+   matches, ignoring case and diacritics; an exact match comes first, then names whose words
+   start with what was typed, then names that hold it (from two letters). At most eight.
+4. **The keys are the input's own, through the registry.** While the list shows, `Tab`
+   (`entry.acceptChips`) and `Enter` (`entry.save`) put the chosen token in the text with a
+   space after it, and `Esc` (`input.leave`) hides the list until the text changes. The
+   arrows move inside the list. A click chooses too. Their names on the `?` sheet say so.
+   Once the word is typed whole (`#atlas`), the list closes, so `Enter` saves and `Esc`
+   cancels as before: a finished line, or an entry opened to edit with its `!type` at the
+   end, is never held back.
+5. **The preview shows the status** as a chip.
+
+New bridge call: `entry.vocabulary`. The vault format is unchanged.

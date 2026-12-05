@@ -106,6 +106,17 @@ describe("rebuildText", () => {
 });
 
 describe("editEntry", () => {
+  it("keeps !status typed into a plain entry in the text, never making it a status", async () => {
+    const saved = await capture("#atlas !n vendor late");
+    const read = await forEdit(saved.path);
+    await edit(saved.path, read.hash, "#atlas !status at risk vendor late");
+    const after = await readEntry(vault, saved.path);
+    if (!after.ok) throw new Error("not read");
+    expect(after.file.data.type).toBe("note");
+    expect(after.file.data.status).toBeUndefined();
+    expect(after.file.body).toBe("!status at risk vendor late\n");
+  });
+
   it("saves over the same file, keeping id, created, source and unknown keys", async () => {
     const saved = await capture("#atlas !r vendor might slip +legal");
     const path = join(vault, saved.path);

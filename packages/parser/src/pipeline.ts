@@ -1,8 +1,10 @@
 // The parse pipeline (docs/SPEC.md "Capture & parsing"): tokens, then rules, then merge. What
 // was typed beats the rules (ADR-0010), and rules only fill what is still empty. The model
 // stage (M3) slots in after the rules and fills only what is left; this file needs no AI.
+import { type ProjectStatus, SYSTEM_TYPES } from "@ngz/contracts";
 import type { LocalDate } from "./dates.js";
 import { createRules, type RuleContext, type RuleMatch } from "./rules.js";
+import { readStatus } from "./status-words.js";
 import { createTokenizer, removeUsed, type Token, type TokenContext } from "./tokens.js";
 
 /** What the parser needs to know about the vault: types.yaml, projects, people, ngz.yaml. */
@@ -36,6 +38,8 @@ export interface ParseResult {
   when?: LocalDate;
   /** `YYYY-MM-DD`. Typed or found, only on types with a `due` field (ADR-0016). */
   due?: string;
+  /** On a `!status` line: the status its first words name (M1.7c). */
+  status?: ProjectStatus;
   /** Which stage set each field. Fields still empty are left to the model, or to the user. */
   sources: Partial<Record<"project" | "type" | "when" | "due", FieldSource>>;
   /** A project a near miss points to; shown as a suggestion, never applied (ADR-0012 §1). */
@@ -52,11 +56,21 @@ export function createParser(context: ParseContext): (input: string, now?: Date)
 
   return (input, now = new Date()) => {
     const typed = tokenize(input, now);
-    let found = runRules(typed.text, now);
-    const foundType = found.type;
-    const type = typed.type ?? foundType;
-    const allowed = type === undefined ? undefined : fields.get(type);
     let { text, tokens } = typed;
+    let typedType = typed.type;
+    // A system type needs a field the line must give (VAULT_FORMAT §6): `!status` its status,
+    // read from the first words; `resolution` what it resolves, which a line cannot say. Without
+    // it the token is not used and stays in the text, so the entry saved is always valid.
+    const status = typedType === "status" ? readStatus(text) : undefined;
+    if (isSystemType(typedType) && status === undefined) {
+      tokens = tokens.map((t) => (t.kind === "type" && t.used ? { ...t, used: false } : t));
+      text = removeUsed(input, tokens);
+      typedType = undefined;
+    }
+    let found = runRules(text, now);
+    const foundType = found.type;
+    const type = typedType ?? foundType;
+    const allowed = type === undefined ? undefined : fields.get(type);
     let typedDue = typed.due;
     if (typedDue !== undefined && !allowed?.has("due")) {
       // A typed `due:` on a type without a due date, or with no type yet, is not used: it
@@ -92,7 +106,8 @@ export function createParser(context: ParseContext): (input: string, now?: Date)
     if (result.project === undefined && found.suggestion !== undefined) {
       result.suggestion = found.suggestion;
     }
-    set("type", typed.type, foundType);
+    set("type", typedType, foundType);
+    if (status !== undefined) result.status = status;
     set("when", typed.when, found.when);
     // A due date, typed or after "by", is set only on a type that has one.
     set("due", typedDue, allowed?.has("due") ? found.due : undefined);
@@ -100,4 +115,8 @@ export function createParser(context: ParseContext): (input: string, now?: Date)
     if (allowed?.has("owner") && first !== undefined) result.owner = first;
     return result;
   };
+}
+
+function isSystemType(type: string | undefined): boolean {
+  return type !== undefined && (SYSTEM_TYPES as readonly string[]).includes(type);
 }

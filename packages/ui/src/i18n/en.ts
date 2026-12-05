@@ -36,6 +36,7 @@ export const en = {
       label: "What NGZ read",
       project: "Project",
       type: "Type",
+      status: "Status",
       person: "Person",
       when: "When",
       due: "Due",
@@ -47,6 +48,9 @@ export const en = {
     hints: {
       PROJECT_NOT_MATCHED: "names no project, or more than one. It stays in the text.",
       TYPE_NOT_MATCHED: "names no type. It stays in the text.",
+      STATUS_NOT_READ:
+        "needs a status after it: on track, at risk, blocked, paused or done. It stays in the text.",
+      RESOLUTION_TYPED: "stays in the text: to resolve an open loop, press X on it in a list.",
       DATE_UNREADABLE: "isn't a date NGZ can read. It stays in the text.",
       DUE_SECOND: "stays in the text: only the first due date counts.",
       DUE_NO_TYPE: "stays in the text: no type is given.",
@@ -64,6 +68,13 @@ export const en = {
       PEOPLE_UNREADABLE: "people.yaml couldn't be read, so every @mention counts as a new person:",
       PEOPLE_NOT_SAVED: "The entry is saved, but people.yaml wasn't updated:",
       INDEX_NOT_UPDATED: "The entry is saved, but the search index wasn't updated:",
+    },
+    /** The list under the input while a #, ! or @ token is typed (M1.7c). */
+    suggestions: {
+      label: "Suggestions",
+      /** Before the keys that put the chosen one in the text. */
+      choose: "Choose",
+      hide: "Hide",
     },
     /** "Create project X?" (docs/SPEC.md "Learning from corrections"). */
     newProject: {
@@ -310,14 +321,17 @@ export const en = {
       search: { open: "Search" },
       help: { shortcuts: "Show these shortcuts" },
       dialog: { close: "Close a window like this one, or fold an open entry" },
-      input: { focus: "Go to the input", leave: "Leave the input, or cancel an edit" },
+      input: {
+        focus: "Go to the input",
+        leave: "Leave the input, cancel an edit, or hide suggestions",
+      },
       go: { capture: "Go to Capture", project: "Go to a project", timeline: "Go to Timeline" },
       language: { switch: "Switch between English and Arabic" },
       undo: "Undo",
       entry: {
-        save: "Save",
+        save: "Save, or choose the highlighted suggestion",
         newLine: "New line",
-        acceptChips: "Accept the suggested chips",
+        acceptChips: "Choose the highlighted suggestion, or accept the suggested chips",
         saveAsTyped: "Save exactly as typed, without AI",
         editLast: "Edit your last entry (input empty)",
         createProject: "Create the project named after # and save into it",

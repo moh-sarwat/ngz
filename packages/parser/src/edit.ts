@@ -12,6 +12,7 @@ import {
 import { addPeople, type FieldChanges, type MarkdownFile, readEntry, updateEntry } from "@ngz/core";
 import { type CaptureVault, captureHints, FALLBACK_TYPE } from "./capture.js";
 import { type LocalDate, occurredTimestamp } from "./dates.js";
+import { removeUsed } from "./tokens.js";
 
 /** An entry read for editing: the text to put in the input, and the stamp to save against. */
 export interface EntryForEdit {
@@ -129,8 +130,20 @@ export async function editEntry(
   else if (result.when === undefined) occurred = old.data.created;
   else occurred = occurredTimestamp(result.when, now);
 
+  // An edit cannot make a system type (`!status at risk` typed into a note): it would need
+  // fields an edit does not set. The token is not used and stays in the text instead.
+  let text = result.text;
+  let type = result.type;
+  if (!isSystemType(old.data.type) && type !== undefined && isSystemType(type)) {
+    text = removeUsed(
+      line,
+      result.tokens.map((t) => (t.kind === "type" && t.used ? { ...t, used: false } : t)),
+    );
+    type = undefined;
+  }
+
   const fields: FieldChanges<EntryFrontmatter> = {
-    type: isSystemType(old.data.type) ? old.data.type : (result.type ?? FALLBACK_TYPE),
+    type: isSystemType(old.data.type) ? old.data.type : (type ?? FALLBACK_TYPE),
     project: result.project ?? null,
     occurred,
     people: result.people,
@@ -138,7 +151,7 @@ export async function editEntry(
     due: result.due ?? null,
     tags: result.tags,
   };
-  const body = `${result.text}\n`;
+  const body = `${text}\n`;
   const fieldsChanged =
     Object.entries(fields).some(
       ([key, value]) => !same(value ?? undefined, old.data[key as keyof EntryFrontmatter]),

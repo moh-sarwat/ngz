@@ -218,3 +218,33 @@ describe("two saves in one millisecond", () => {
     }
   });
 });
+
+describe("!status and other system types (M1.7c)", () => {
+  const preview = async (line: string) => previewEntry(await loadCaptureVault(vault), line, now);
+
+  it("reads the status from the first words, which stay in the text as its note", async () => {
+    const saved = await capture("#atlas !status at risk: vendor slipped a week");
+    expect(saved.entry).toMatchObject({ type: "status", status: "at-risk", project: "atlas" });
+    const read = await readEntry(vault, saved.path);
+    expect(read.ok && read.file.body).toBe("at risk: vendor slipped a week\n");
+    expect(saved.hints).toEqual([]);
+    const p = await preview("#atlas !status متوقف بسبب المورد");
+    expect(p.status).toBe("blocked");
+  });
+
+  it("saves a plain entry with a hint when no status follows, as with Pending", async () => {
+    const saved = await capture("#atlas !status Pending");
+    expect(saved.entry.type).toBe(FALLBACK_TYPE);
+    expect(saved.entry.status).toBeUndefined();
+    const read = await readEntry(vault, saved.path);
+    expect(read.ok && read.file.body).toBe("!status Pending\n");
+    expect(saved.hints).toContainEqual({ code: "STATUS_NOT_READ", raw: "!status" });
+    expect((await preview("!status Pending")).status).toBeUndefined();
+  });
+
+  it("never saves a resolution typed in a line: it needs the loop it resolves", async () => {
+    const saved = await capture("#atlas !resolution fixed it");
+    expect(saved.entry.type).not.toBe("resolution");
+    expect(saved.hints).toContainEqual({ code: "RESOLUTION_TYPED", raw: "!resolution" });
+  });
+});

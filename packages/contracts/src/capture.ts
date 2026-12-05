@@ -4,6 +4,7 @@
 // translate them. Each code is stable: never renamed or reused for something else.
 import { z } from "zod";
 import { EntrySummary } from "./derived.js";
+import { ProjectStatus } from "./entry.js";
 import { Problem } from "./errors.js";
 import { DateOnly, Handle, Slug } from "./primitives.js";
 import { TypeKey } from "./type-def.js";
@@ -35,6 +36,12 @@ export const CaptureHint = z.discriminatedUnion("code", [
     type: z.string().min(1),
     dueTypes: z.array(DueTypeRef),
   }),
+  /**
+   * `!status` with no status in the words after it; not used, it stays in the text (M1.7c).
+   */
+  z.strictObject({ code: z.literal("STATUS_NOT_READ"), raw: z.string() }),
+  /** `!resolution` typed: a resolution is made with `x` on the loop; it stays in the text. */
+  z.strictObject({ code: z.literal("RESOLUTION_TYPED"), raw: z.string() }),
   /** A near miss points to this project; suggested, never applied (ADR-0012). */
   z.strictObject({ code: z.literal("PROJECT_SUGGESTED"), project: Slug }),
   /** No type typed or found, so the entry was saved with the fallback type. */
@@ -77,6 +84,8 @@ export const CapturePreview = z.strictObject({
   when: z.strictObject({ value: z.string().min(1), by: Source }).optional(),
   /** `YYYY-MM-DD`. */
   due: z.strictObject({ value: z.string().min(1), by: Source }).optional(),
+  /** On a `!status` line: the status its first words name. */
+  status: ProjectStatus.optional(),
   hints: z.array(CaptureHint),
   /**
    * The name after a `#` that matches no project, when no project is set: "Create project
@@ -174,3 +183,22 @@ export const UndoneAction = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("resolve"), path: EntryPath }),
 ]);
 export type UndoneAction = z.infer<typeof UndoneAction>;
+
+/**
+ * The names the capture input suggests after `#`, `!` and `@` (ADR-0023 addendum, M1.7c):
+ * the projects not archived, the types in types.yaml's order, and the people.
+ */
+export const Vocabulary = z.strictObject({
+  projects: z.array(
+    z.strictObject({ slug: Slug, name: z.string().min(1), aliases: z.array(z.string().min(1)) }),
+  ),
+  types: z.array(TypeChoice),
+  people: z.array(
+    z.strictObject({
+      handle: Handle,
+      name: z.string().min(1),
+      aliases: z.array(z.string().min(1)),
+    }),
+  ),
+});
+export type Vocabulary = z.infer<typeof Vocabulary>;

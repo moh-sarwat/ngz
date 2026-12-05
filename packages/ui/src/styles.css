@@ -801,3 +801,40 @@ bdi.token {
   border-color: var(--accent);
   box-shadow: inset 0 -2px 0 var(--accent);
 }
+
+/* Suggestions under the capture input while a #, ! or @ token is typed (M1.7c). */
+.suggestions {
+  margin-block: var(--space-1) var(--space-2);
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  max-inline-size: 480px;
+}
+
+.suggestion {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border-radius: 2px;
+  cursor: default;
+}
+
+.suggestion[aria-selected="true"] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.suggestion-label,
+.suggestions-keys {
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-small);
+}
+
+.suggestions-keys {
+  margin: var(--space-1) 0 0;
+  padding-inline: var(--space-2);
+}

@@ -597,3 +597,30 @@ describe("the project screen (M1.9a)", () => {
     );
   });
 });
+
+describe("suggestions in the capture input (M1.7c)", () => {
+  it("gives the projects not archived, the types and the people, with aliases", async () => {
+    await writeFile(
+      join(vault, "projects/old.md"),
+      "---\nv: 1\nslug: old\nname: Old work\narchived: true\n---\n",
+    );
+    const svc = await open();
+    const words = svc.vocabulary();
+    expect(apiCalls["entry.vocabulary"].output.safeParse(words).success).toBe(true);
+    expect(words.projects.map((p) => p.slug).sort()).toEqual(["atlas", "harbor"]);
+    expect(words.projects.find((p) => p.slug === "atlas")?.aliases).toContain("الدفع الجديد");
+    expect(words.types.map((t) => t.key)).toContain("decision");
+    expect(words.people.find((p) => p.handle === "sara")).toMatchObject({ name: "Sara Haddad" });
+  });
+
+  it("saves #project !status at risk as a status entry, and !status Pending as a note", async () => {
+    const svc = await open();
+    const at = new Date(2027, 0, 15, 9);
+    const risk = await svc.capture("#atlas !status at risk vendor late", at);
+    expect(risk.entry).toMatchObject({ type: "status", status: "at-risk" });
+    expect(svc.projectView("atlas").status).toBe("at-risk");
+    const pending = await svc.capture("#atlas !status Pending", at);
+    expect(pending.entry.type).toBe("note");
+    expect(pending.hints).toContainEqual({ code: "STATUS_NOT_READ", raw: "!status" });
+  });
+});

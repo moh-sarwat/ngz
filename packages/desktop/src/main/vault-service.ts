@@ -331,6 +331,20 @@ export class VaultService {
     return { types, projects };
   }
 
+  /** What the capture input suggests after `#`, `!` and `@` (M1.7c). */
+  vocabulary(): ApiOutput<"entry.vocabulary"> {
+    const { types } = this.choices();
+    const projects = this.context.projects
+      .filter((p) => p.archived !== true)
+      .map((p) => ({ slug: p.slug, name: p.name, aliases: p.aliases ?? [] }));
+    const people = this.context.people.map((p) => ({
+      handle: p.handle,
+      name: p.name,
+      aliases: p.aliases ?? [],
+    }));
+    return { projects, types, people };
+  }
+
   /** Reads a date for `d`'s box, as `^` or `due:` would. */
   readDate(input: ApiInput<"entry.readDate">, now?: Date): ApiOutput<"entry.readDate"> {
     const date = readDateText(this.context, input.text, input.direction, now);

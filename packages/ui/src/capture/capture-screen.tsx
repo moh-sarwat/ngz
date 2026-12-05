@@ -14,7 +14,7 @@ import type {
   EntryForEdit,
   NgzErrorCode,
 } from "@ngz/contracts";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "../api/client.js";
 import { ErrorLine, errorCode } from "../error-line.js";
@@ -23,6 +23,8 @@ import { ActionKeys } from "../shortcuts/cheat-sheet.js";
 import { useShortcut } from "../shortcuts/shortcuts.js";
 import { Chips } from "./chips.js";
 import { HintList, needsAttention } from "./hint-list.js";
+import { SuggestionList, useVocabulary } from "./suggestion-list.js";
+import { insert, type Suggestion, suggest, tokenAt } from "./suggestions.js";
 import { TodayList } from "./today-list.js";
 
 /** The input grows with the text up to this many lines, then scrolls. */
@@ -67,7 +69,7 @@ export function CaptureScreen({
   /** An entry to open in the input on arrival: `e` on another screen. */
   editPath?: string | undefined;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const ids = useId();
   const [text, setText] = useState(draft);
   const [preview, setPreview] = useState<CapturePreview>();
@@ -126,8 +128,41 @@ export function CaptureScreen({
 
   const focusInput = () => input.current?.focus();
 
+  // Suggestions while a `#`, `!` or `@` token is typed (M1.7c): shown while the input has
+  // focus and the cursor is in such a token, until Esc hides them or the text changes.
+  const words = useVocabulary(api);
+  const [cursor, setCursor] = useState(draft.length);
+  const [focused, setFocused] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [choice, setChoice] = useState(0);
+  const token = useMemo(
+    () => (focused && !hidden ? tokenAt(text, cursor) : undefined),
+    [focused, hidden, text, cursor],
+  );
+  const language = i18n.language === "ar" ? "ar" : "en";
+  const suggestions = useMemo(
+    () =>
+      token === undefined || words === undefined
+        ? []
+        : suggest(words, token, language, (s) => t(`project.status.${s}`)),
+    [token, words, language, t],
+  );
+  const index = Math.min(choice, suggestions.length - 1);
+  const chosen = suggestions[index];
+  // Where the cursor goes once the text with a chosen token is in the input.
+  const pendingCursor = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    const at = pendingCursor.current;
+    if (at === undefined) return;
+    pendingCursor.current = undefined;
+    input.current?.setSelectionRange(at, at);
+    setCursor(at);
+  });
+
   const change = (value: string) => {
     setText(value);
+    setHidden(false);
+    setChoice(0);
     setSaved(undefined);
     setError(undefined);
     setNotOpened(undefined);
@@ -297,6 +332,22 @@ export function CaptureScreen({
   useShortcut("input.focus", focusInput);
   useShortcut("go.capture", focusInput);
 
+  /** Puts the chosen token in the text, with a space after it, as if typed whole. */
+  const choose = (s: Suggestion) => {
+    if (token === undefined) return;
+    const next = insert(text, token, s);
+    change(next.text);
+    pendingCursor.current = next.cursor;
+  };
+  // A word already typed whole needs no list: Enter saves and Esc cancels as usual, so a
+  // finished line, or an entry opened to edit (its `!type` at the end), is never held back.
+  const typedWhole = token !== undefined && text.slice(token.start, token.end) === chosen?.token;
+  const listOpen = chosen !== undefined && !typedWhole && ask === undefined && !busy;
+  // While the list shows, its keys come first: registered last, so these handlers win.
+  useShortcut("entry.acceptChips", () => chosen && choose(chosen), listOpen);
+  useShortcut("entry.save", () => chosen && choose(chosen), listOpen);
+  useShortcut("input.leave", () => setHidden(true), listOpen);
+
   const newProject = ask === undefined ? preview?.newProject : undefined;
   // The offer says what this hint would say.
   const hints = (preview?.hints ?? []).filter(
@@ -328,8 +379,33 @@ export function CaptureScreen({
         data-attention={needsAttention(preview?.hints ?? []) ? "true" : undefined}
         data-editing={editing === undefined ? undefined : "true"}
         aria-describedby={editing === undefined ? `${ids}-read` : `${ids}-editing ${ids}-read`}
-        onChange={(e) => change(e.target.value)}
+        aria-autocomplete="list"
+        aria-controls={listOpen ? `${ids}-suggestions` : undefined}
+        aria-activedescendant={listOpen ? `${ids}-suggestions-${index}` : undefined}
+        onChange={(e) => {
+          change(e.target.value);
+          setCursor(e.target.selectionStart);
+        }}
+        onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onKeyDown={(e) => {
+          if (!listOpen) return;
+          const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+          if (step === 0) return;
+          // The list's, not the cursor's or ↑'s (edit the last entry).
+          e.preventDefault();
+          setChoice((index + step + suggestions.length) % suggestions.length);
+        }}
       />
+      {listOpen ? (
+        <SuggestionList
+          id={`${ids}-suggestions`}
+          suggestions={suggestions}
+          index={index}
+          onChoose={choose}
+        />
+      ) : null}
       {editing === undefined ? null : (
         <p id={`${ids}-editing`} className="capture-editing">
           {t(editing.from === "last" ? "capture.editing.notice" : "capture.editing.noticeList")}{" "}

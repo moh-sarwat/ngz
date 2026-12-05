@@ -41,13 +41,13 @@ shortcuts:
 
 | Action | Keys | Id |
 | --- | --- | --- |
-| Save | `Enter` | `entry.save` |
+| Save, or choose the highlighted suggestion | `Enter` | `entry.save` |
 | New line | `Shift+Enter` | `entry.newLine` |
-| Accept the suggested chips | `Tab` | `entry.acceptChips` |
+| Choose the highlighted suggestion, or accept the suggested chips | `Tab` | `entry.acceptChips` |
 | Save exactly as typed, without AI | `Mod+Enter` | `entry.saveAsTyped` |
 | Create the project named after # and save into it | `Alt+Enter` | `entry.createProject` |
 | Edit your last entry (input empty) | `Up` | `entry.editLast` |
-| Leave the input, or cancel an edit | `Esc` | `input.leave` |
+| Leave the input, cancel an edit, or hide suggestions | `Esc` | `input.leave` |
 
 ## In a list
 

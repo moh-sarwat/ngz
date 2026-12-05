@@ -15,6 +15,7 @@ import {
   TodayGroup,
   TypeChoice,
   UndoneAction,
+  Vocabulary,
 } from "./capture.js";
 import { EntryFrontmatter } from "./entry.js";
 import { NgzErrorCode } from "./errors.js";
@@ -201,6 +202,14 @@ export const apiCalls = {
   "entry.choices": {
     input: z.strictObject({}),
     output: z.strictObject({ types: z.array(TypeChoice), projects: z.array(ProjectChoice) }),
+  },
+  /**
+   * What the capture input suggests after `#`, `!` and `@` (M1.7c). Read again when
+   * `vault.changed` names types.yaml, people.yaml or a project.
+   */
+  "entry.vocabulary": {
+    input: z.strictObject({}),
+    output: Vocabulary,
   },
   /**
    * Reads a date from words, as `^` (`past`) or `due:` (`future`) would, for `d`'s box; asked
