@@ -192,3 +192,29 @@ describe("previewEntry", () => {
     expect(p.people).toEqual(["sara"]);
   });
 });
+
+describe("two saves in one millisecond", () => {
+  it("both land, in two files, with different ids", async () => {
+    const context = await loadCaptureVault(vault);
+    const a = await captureEntry(context, "!n first", { source: "typed", now });
+    const b = await captureEntry(context, "!n second", { source: "typed", now });
+    expect(b.path).not.toBe(a.path);
+    expect(b.entry.id).not.toBe(a.entry.id);
+    expect(b.entry.created).toBe(a.entry.created);
+    const read = await readEntry(vault, a.path);
+    expect(read.ok && read.file.body).toBe("first\n");
+  });
+
+  it("many at once all land, and none replaces another", async () => {
+    const context = await loadCaptureVault(vault);
+    const saved = [];
+    for (let i = 0; i < 5; i++) {
+      saved.push(await captureEntry(context, `!n line ${i}`, { source: "cli", now }));
+    }
+    expect(new Set(saved.map((s) => s.path)).size).toBe(5);
+    for (const [i, s] of saved.entries()) {
+      const read = await readEntry(vault, s.path);
+      expect(read.ok && read.file.body).toBe(`line ${i}\n`);
+    }
+  });
+});

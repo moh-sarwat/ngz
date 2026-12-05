@@ -129,7 +129,7 @@ export async function captureEntry(
     // Reviewed only when every field set was typed as a token, the type included.
     parse: { by: result.by, reviewed: result.by === "tokens" && result.type !== undefined },
   };
-  const saved = await createEntry(vault.vault, entry, `${result.text}\n`);
+  const saved = await createNamed(vault.vault, entry, `${result.text}\n`, now.getTime());
 
   const warnings: CaptureWarning[] = [];
   let peopleAdded: string[] = [];
@@ -189,6 +189,32 @@ export function previewEntry(vault: CaptureVault, input: string, now?: Date): Ca
     if (unknown !== undefined) preview.newProject = unknown.raw.slice(1);
   }
   return preview;
+}
+
+/** Tries this many ids, a millisecond apart, before giving up on a free file name. */
+const NAME_TRIES = 10;
+
+/**
+ * Saves a new entry. The file name holds the id's first 10 characters, which are its time in
+ * milliseconds, so two saves in one millisecond (a script, or quick capture and the window at
+ * once) would name the same file. Then the id is made again a millisecond later; nothing
+ * else changes, and an existing file is never replaced.
+ */
+async function createNamed(
+  vault: string,
+  entry: EntryFrontmatter,
+  body: string,
+  ms: number,
+): ReturnType<typeof createEntry> {
+  for (let i = 1; ; i++) {
+    try {
+      return await createEntry(vault, entry, body);
+    } catch (error) {
+      const taken = error instanceof NgzError && error.code === "VAULT_FILE_EXISTS";
+      if (!taken || i >= NAME_TRIES) throw error;
+      entry = { ...entry, id: ulid(ms + i) };
+    }
+  }
 }
 
 /** What the user may want to fix: names not known, a near miss, a type left to the default. */
