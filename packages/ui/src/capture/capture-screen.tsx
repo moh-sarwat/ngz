@@ -5,8 +5,15 @@
 // for a preview: the preview only shows what a save would do.
 //
 // `↑` in an empty input brings back the newest entry in the vault to edit (ADR-0023 §4):
-// `Enter` saves over it, `Esc` cancels and changes nothing. Today's entries sit below.
-import type { CaptureHint, CapturePreview, CaptureWarning, NgzErrorCode } from "@ngz/contracts";
+// `Enter` saves over it, `Esc` cancels and changes nothing. Today's entries sit below;
+// `e` on one of them opens it here the same way (ADR-0024), when the input is empty.
+import type {
+  CaptureHint,
+  CapturePreview,
+  CaptureWarning,
+  EntryForEdit,
+  NgzErrorCode,
+} from "@ngz/contracts";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "../api/client.js";
@@ -35,11 +42,16 @@ interface AskSlug {
   readonly slug: string;
 }
 
-/** The entry open in the input, and the hash it was read with. */
+/** The entry open in the input, the hash it was read with, and how it was opened. */
 interface Editing {
   readonly path: string;
   readonly hash: string | null;
+  /** `last`: with ↑, the newest entry; `list`: with `e` on a list item. */
+  readonly from: "last" | "list";
 }
+
+/** Why nothing was opened to edit. */
+type NotOpened = "nothing" | "inputBusy";
 
 export function CaptureScreen({ api }: { api: ApiClient }) {
   const { t } = useTranslation();
@@ -51,7 +63,7 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
   const [ask, setAsk] = useState<AskSlug>();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Editing>();
-  const [nothingToEdit, setNothingToEdit] = useState(false);
+  const [notOpened, setNotOpened] = useState<NotOpened>();
   const running = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const slugInput = useRef<HTMLInputElement>(null);
@@ -99,7 +111,7 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
     setText(value);
     setSaved(undefined);
     setError(undefined);
-    setNothingToEdit(false);
+    setNotOpened(undefined);
     requestPreview(value);
   };
 
@@ -133,7 +145,7 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
     const text = latestText.current;
     const open = editingRef.current;
     if (open !== undefined) {
-      const result = await api.call("entry.update", { ...open, text });
+      const result = await api.call("entry.update", { path: open.path, hash: open.hash, text });
       return {
         kind: result.changed ? "edit" : "unchanged",
         project: result.entry.project,
@@ -150,24 +162,33 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
     };
   };
 
-  /** `↑` in an empty input: the newest entry in the vault, as text to edit. */
-  const editLast = async () => {
+  /** Opens an entry in the input to edit; never over text already there. */
+  const openForEdit = async (
+    from: Editing["from"],
+    read: () => Promise<EntryForEdit | undefined>,
+  ) => {
     if (running.current) return;
-    running.current = true;
     setError(undefined);
     setSaved(undefined);
+    if (latestText.current !== "") {
+      setNotOpened("inputBusy");
+      return;
+    }
+    running.current = true;
+    setNotOpened(undefined);
     try {
-      const { entry } = await api.call("entry.latest", {});
+      const entry = await read();
       // Typing began while it was asked for: the text typed wins.
       if (latestText.current !== "") return;
       if (entry === undefined) {
-        setNothingToEdit(true);
+        setNotOpened("nothing");
         return;
       }
-      setEditing({ path: entry.path, hash: entry.hash });
+      setEditing({ path: entry.path, hash: entry.hash, from });
       setText(entry.text);
       requestPreview(entry.text);
       // The cursor goes to the end, where the tokens are.
+      input.current?.focus();
       requestAnimationFrame(() => {
         const el = input.current;
         el?.setSelectionRange(el.value.length, el.value.length);
@@ -178,6 +199,14 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
       running.current = false;
     }
   };
+
+  /** `↑` in an empty input: the newest entry in the vault. */
+  const editLast = () =>
+    openForEdit("last", async () => (await api.call("entry.latest", {})).entry);
+
+  /** `e` on a list item: that entry. */
+  const editFromList = (path: string) =>
+    openForEdit("list", async () => (await api.call("entry.read", { path })).entry);
 
   const cancelEdit = () => {
     previewSeq.current++;
@@ -278,7 +307,7 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
       />
       {editing === undefined ? null : (
         <p id={`${ids}-editing`} className="capture-editing">
-          {t("capture.editing.notice")}{" "}
+          {t(editing.from === "last" ? "capture.editing.notice" : "capture.editing.noticeList")}{" "}
           <span className="capture-editing-keys">
             {t("capture.editing.save")} <ActionKeys id="entry.save" />
           </span>{" "}
@@ -337,11 +366,11 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
           </div>
         </div>
       )}
-      {nothingToEdit ? (
+      {notOpened === undefined ? null : (
         <p role="status" className="capture-saved">
-          {t("capture.editing.nothing")}
+          {t(`capture.editing.${notOpened}`)}
         </p>
-      ) : null}
+      )}
       {saved === undefined ? null : (
         <div role="status" className="capture-saved">
           <p>
@@ -362,7 +391,11 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
         </div>
       )}
       {error === undefined ? null : <ErrorLine code={error} />}
-      <TodayList api={api} editingPath={editing?.path} />
+      <TodayList
+        api={api}
+        editingPath={editing?.path}
+        onEdit={(entry) => void editFromList(entry.path)}
+      />
     </section>
   );
 }

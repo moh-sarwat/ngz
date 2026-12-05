@@ -70,3 +70,14 @@ describe("entry.update", () => {
     expect(input.safeParse({ ...ok, text: " \n " }).success).toBe(false);
   });
 });
+
+describe("entry.read", () => {
+  const input = apiCalls["entry.read"].input;
+
+  it("takes an entry path inside the vault, and nothing else", () => {
+    expect(input.safeParse({ path: "entries/2026/12/x.md" }).success).toBe(true);
+    expect(input.safeParse({ path: "entries/../ngz.yaml.md" }).success).toBe(false);
+    expect(input.safeParse({ path: "projects/atlas.md" }).success).toBe(false);
+    expect(input.safeParse({ path: "entries/2026/12/x.md", hash: "a" }).success).toBe(false);
+  });
+});

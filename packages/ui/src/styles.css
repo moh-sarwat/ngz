@@ -521,46 +521,65 @@ bdi.token {
   color: var(--text-muted);
 }
 
-.today-group {
-  margin-block-start: var(--space-4);
+/* The shared list of entries (ADR-0024). Only rows near the screen are in the page; each is
+   placed by the list, so rows stack by position, not by flow. */
+.entry-list {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.today-project {
-  margin-block: 0 var(--space-1);
+.entry-list-row {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 100%;
+}
+
+.entry-list-heading h4 {
+  margin: 0;
+  padding-block: var(--space-3) var(--space-1);
   font-size: var(--text-small);
   line-height: var(--line-small);
   font-weight: var(--weight-strong);
   color: var(--text-muted);
 }
 
-.today-entries {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.today-entry {
-  display: flex;
-  gap: var(--space-3);
-  align-items: baseline;
+.entry-row {
   padding-block: var(--space-1);
   padding-inline: var(--space-2);
   border-inline-start: 2px solid transparent;
+  border-radius: 2px;
+  cursor: default;
 }
 
-.today-entry[aria-current="true"] {
+/* The entry the keys act on, when focus is in the list. */
+.entry-row:focus {
+  outline: none;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.entry-row[aria-current="true"] {
   border-inline-start-color: var(--accent);
   background: var(--surface);
 }
 
-.today-type {
+.entry-row-line {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.entry-row-type {
   flex: none;
   min-inline-size: 72px;
   color: var(--text-muted);
   font-size: var(--text-small);
 }
 
-.today-body {
+.entry-row-body {
   flex: 1;
   min-inline-size: 0;
   overflow: hidden;
@@ -568,9 +587,42 @@ bdi.token {
   white-space: nowrap;
 }
 
-.today-time {
+.entry-row-time {
   flex: none;
   color: var(--text-muted);
   font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
+}
+
+/* An entry opened in place with Enter. */
+.entry-details {
+  padding-block: var(--space-2) var(--space-1);
+  padding-inline-start: calc(72px + var(--space-3));
+}
+
+.entry-details-body {
+  margin: 0 0 var(--space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.entry-details-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--line-small);
+}
+
+.entry-details-fields > div {
+  display: contents;
+}
+
+.entry-details-fields dt {
+  color: var(--text-muted);
+}
+
+.entry-details-fields dd {
+  margin: 0;
 }

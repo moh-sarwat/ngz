@@ -136,8 +136,14 @@ export class VaultService {
     return { entry: { path: read.path, hash: read.hash, text: read.text } };
   }
 
+  /** One entry as text to edit (ADR-0024). Throws `VAULT_FILE_NOT_FOUND` if it is gone. */
+  async read(path: string): Promise<ApiOutput<"entry.read">> {
+    const read = await readEntryForEdit(this.context, path);
+    return { entry: { path: read.path, hash: read.hash, text: read.text } };
+  }
+
   /**
-   * Saves text over an entry read with `latest` (ADR-0023 §4). Throws `VAULT_FILE_CHANGED`
+   * Saves text over an entry read with `latest` or `read` (ADR-0023 §4, ADR-0024). Throws `VAULT_FILE_CHANGED`
    * if the file changed since; the index is updated before this returns.
    */
   async update(input: ApiInput<"entry.update">, now?: Date): Promise<ApiOutput<"entry.update">> {

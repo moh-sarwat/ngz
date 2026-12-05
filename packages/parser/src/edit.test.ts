@@ -202,6 +202,12 @@ describe("editEntry", () => {
     });
   });
 
+  it("says a file that is gone is not found, not broken", async () => {
+    const saved = await capture("!n first");
+    await rm(join(vault, saved.path));
+    await expect(forEdit(saved.path)).rejects.toMatchObject({ code: "VAULT_FILE_NOT_FOUND" });
+  });
+
   it("refuses empty text", async () => {
     const saved = await capture("!n first");
     const read = await forEdit(saved.path);

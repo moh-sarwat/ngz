@@ -6,6 +6,7 @@
   "license": "Apache-2.0",
   "dependencies": {
     "@ngz/contracts": "workspace:*",
+    "@tanstack/react-virtual": "3.14.32",
     "i18next": "27.2.10",
     "react": "19.3.1",
     "react-dom": "19.3.1",

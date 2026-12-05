@@ -18,6 +18,7 @@ export const ar: Messages = {
     VAULT_FOLDER_NOT_EMPTY: "في هذا المجلد ملفات أخرى. تحتاج الخزنة الجديدة إلى مجلد فارغ.",
     VAULT_FILE_EXISTS: "هذا مستخدم بالفعل.",
     VAULT_FILE_CHANGED: "تغيّر الملف على القرص أثناء التعديل، فلم يحفظ NGZ فوقه. نصّك ما زال هنا.",
+    VAULT_FILE_NOT_FOUND: "لم يعد هذا المُدخَل في الخزنة. ربما نُقل أو حُذف خارج NGZ.",
     other: "حدث خطأ ما.",
   },
   capture: {
@@ -67,15 +68,30 @@ export const ar: Messages = {
     },
     editing: {
       notice: "تعديل آخر مُدخَل.",
+      noticeList: "تعديل المُدخَل الذي اخترته.",
       save: "الحفظ فوقه",
       cancel: "إلغاء",
       nothing: "لا يوجد مُدخَل لتعديله بعد.",
+      inputBusy: "احفظ ما في حقل الإدخال أو امسحه أولًا، ثم اضغط E مرة أخرى.",
     },
     today: {
       title: "اليوم",
       empty: "لم يُسجَّل شيء اليوم بعد.",
       inbox: "صندوق الوارد",
       editing: "(قيد التعديل)",
+    },
+  },
+  list: {
+    details: {
+      type: "النوع",
+      project: "المشروع",
+      inbox: "صندوق الوارد",
+      occurred: "حدث في",
+      created: "سُجّل في",
+      due: "الموعد",
+      owner: "المسؤول",
+      people: "الأشخاص",
+      tags: "الوسوم",
     },
   },
   firstRun: {
@@ -149,7 +165,7 @@ export const ar: Messages = {
       palette: { open: "لوحة الأوامر" },
       search: { open: "بحث" },
       help: { shortcuts: "عرض هذه الاختصارات" },
-      dialog: { close: "إغلاق نافذة كهذه" },
+      dialog: { close: "إغلاق نافذة كهذه، أو طيّ مُدخَل مفتوح" },
       input: { focus: "الانتقال إلى خانة الكتابة", leave: "مغادرة خانة الكتابة، أو إلغاء التعديل" },
       go: {
         capture: "الانتقال إلى التدوين",

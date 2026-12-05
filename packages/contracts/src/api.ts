@@ -144,7 +144,15 @@ export const apiCalls = {
     output: z.strictObject({ entry: EntryForEdit.optional() }),
   },
   /**
-   * Saves text over an entry read with `entry.latest`, keeping its id, `created`, `source`
+   * One entry, by its path, as text to edit: what `e` on a list item opens (M1.8a, ADR-0024).
+   * `VAULT_FILE_NOT_FOUND` if it is gone; `VAULT_FILE_INVALID` if it cannot be read.
+   */
+  "entry.read": {
+    input: z.strictObject({ path: EntryPath }),
+    output: z.strictObject({ entry: EntryForEdit }),
+  },
+  /**
+   * Saves text over an entry read with `entry.latest` or `entry.read`, keeping its id, `created`, `source`
    * and file. `VAULT_FILE_CHANGED` if the file changed since it was read: nothing is written.
    * Saving confirms every field. `changed` is false when the text gave back the entry as it
    * was, so the file was left alone.

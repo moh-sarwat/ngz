@@ -11,14 +11,21 @@ import {
 } from "@ngz/contracts";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "../api/client.js";
 import { App } from "../app.js";
 import { ar } from "../i18n/ar.js";
 import { en } from "../i18n/en.js";
 import { createI18n } from "../i18n/i18n.js";
 
-afterEach(cleanup);
+// jsdom cannot scroll; the list of entries asks it to when shown.
+beforeEach(() => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 type Answer = (input: unknown) => Promise<unknown>;
 type Answers = Partial<Record<ApiMethod, Answer>>;
@@ -422,18 +429,23 @@ describe("today's entries", () => {
   it("lists them by project, the Inbox last, with type, first line and time", async () => {
     await show(client({ "entry.today": async () => TODAY }).api);
     const list = await screen.findByRole("region", { name: en.capture.today.title });
-    const groups = list.querySelectorAll(".today-group");
-    expect(groups).toHaveLength(2);
-    expect(groups[0]?.textContent).toContain("Atlas checkout redesign");
-    expect(groups[0]?.textContent).toContain("#atlas");
-    expect(groups[0]?.textContent).toContain("Decision");
-    expect(groups[0]?.textContent).toContain("10:14");
-    expect(groups[1]?.querySelector("h4")?.textContent).toBe(en.capture.today.inbox);
-    const bodies = [...list.querySelectorAll(".today-body")].map((b) => b.textContent);
+    const rows = [...list.querySelectorAll(".entry-list > li")];
+    const headings = rows.filter((r) => r.querySelector("h4") !== null);
+    expect(headings.map((h) => h.textContent)).toEqual([
+      "Atlas checkout redesign #atlas",
+      en.capture.today.inbox,
+    ]);
+    const entries = rows.filter((r) => r.classList.contains("entry-row"));
+    expect(entries[0]?.textContent).toContain("Decision");
+    expect(entries[0]?.textContent).toContain("10:14");
+    // Rows come in order: the project, its entry, the Inbox, its entries.
+    expect(rows.indexOf(entries[0] as Element)).toBe(1);
+    expect(rows.indexOf(headings[1] as Element)).toBe(2);
+    const bodies = [...list.querySelectorAll(".entry-row-body")].map((b) => b.textContent);
     expect(bodies).toEqual(["go with B", "call the bank", "old visit"]);
     // Another day shows its date.
-    expect(groups[1]?.textContent).toContain("2026-11-30 15:00");
-    for (const b of list.querySelectorAll(".today-body"))
+    expect(entries[2]?.textContent).toContain("2026-11-30 15:00");
+    for (const b of list.querySelectorAll(".entry-row-body"))
       expect(b.getAttribute("dir")).toBe("auto");
   });
 
@@ -563,7 +575,7 @@ describe("editing the last entry", () => {
     await screen.findByText("go with B");
     up(box);
     await waitFor(() => expect(box.value).toBe(LATEST.text));
-    const current = document.querySelector('.today-entry[aria-current="true"]');
+    const current = document.querySelector('.entry-row[aria-current="true"]');
     expect(current?.textContent).toContain("go with B");
   });
 
@@ -582,5 +594,88 @@ describe("editing the last entry", () => {
     await waitFor(() => expect(box.value).toBe(""));
     expect(callsTo(call, "entry.capture")).toEqual([{ text: "fresh line" }]);
     expect(callsTo(call, "entry.update")).toEqual([]);
+  });
+});
+
+describe("editing an entry from today's list", () => {
+  const key = (name: string, code: string) =>
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: name, code });
+  const B = "entries/2026/12/b.md";
+  const B_TEXT = "call the bank\nsecond line !note";
+
+  /** Esc leaves the input, j goes to the first entry, j again to the second. */
+  async function toSecondEntry(box: HTMLTextAreaElement) {
+    esc(box);
+    await act(async () => {});
+    key("j", "KeyJ");
+    key("j", "KeyJ");
+    await act(async () => {});
+    expect(document.activeElement?.getAttribute("data-path")).toBe(B);
+  }
+
+  it("e opens the entry in the input; Enter saves over it", async () => {
+    const update = vi.fn(async () => ({ ...capturedIn(), changed: true }));
+    const { api, call } = client({
+      "entry.today": async () => TODAY,
+      "entry.read": async () => ({ entry: { path: B, hash: "hb", text: B_TEXT } }),
+      "entry.update": update,
+    });
+    const box = await show(api);
+    await screen.findByText("call the bank");
+    await toSecondEntry(box);
+    key("e", "KeyE");
+    await waitFor(() => expect(box.value).toBe(B_TEXT));
+    expect(callsTo(call, "entry.read")).toEqual([{ path: B }]);
+    expect(document.activeElement).toBe(box);
+    expect(screen.getByText(en.capture.editing.noticeList)).toBeTruthy();
+    expect(
+      document.querySelector('.entry-row[aria-current="true"]')?.getAttribute("data-path"),
+    ).toBe(B);
+    press(box, {});
+    await waitFor(() => expect(box.value).toBe(""));
+    expect(update).toHaveBeenCalledWith({ path: B, hash: "hb", text: B_TEXT });
+    expect(callsTo(call, "entry.capture")).toEqual([]);
+  });
+
+  it("never replaces text in the input; it says to save or clear it first", async () => {
+    const { api, call } = client({ "entry.today": async () => TODAY });
+    const box = await show(api);
+    await screen.findByText("call the bank");
+    await type(box, "half a thought");
+    await toSecondEntry(box);
+    key("e", "KeyE");
+    await act(async () => {});
+    expect(box.value).toBe("half a thought");
+    expect(callsTo(call, "entry.read")).toEqual([]);
+    expect(screen.getByRole("status").textContent).toBe(en.capture.editing.inputBusy);
+  });
+
+  it("says so when the entry is no longer in the vault", async () => {
+    const { api } = client({
+      "entry.today": async () => TODAY,
+      "entry.read": async () => {
+        throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
+      },
+    });
+    const box = await show(api);
+    await screen.findByText("call the bank");
+    await toSecondEntry(box);
+    key("e", "KeyE");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(en.errors.VAULT_FILE_NOT_FOUND);
+    expect(alert.textContent).toContain("VAULT_FILE_NOT_FOUND");
+    expect(box.value).toBe("");
+  });
+
+  it("shows the notice in Arabic", async () => {
+    const { api } = client({
+      "entry.today": async () => TODAY,
+      "entry.read": async () => ({ entry: { path: B, hash: "hb", text: B_TEXT } }),
+    });
+    const box = await show(api, "ar");
+    await screen.findByText("call the bank");
+    await toSecondEntry(box);
+    key("e", "KeyE");
+    expect(await screen.findByText(ar.capture.editing.noticeList)).toBeTruthy();
   });
 });

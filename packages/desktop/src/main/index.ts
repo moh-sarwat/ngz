@@ -164,6 +164,7 @@ function serveApi(
     "entry.preview": async ({ text }) => (await vault.vault()).preview(text),
     "entry.today": async () => (await vault.vault()).today(),
     "entry.latest": async () => (await vault.vault()).latest(),
+    "entry.read": async ({ path }) => (await vault.vault()).read(path),
     "entry.update": async (input) => (await vault.vault()).update(input),
   };
   ipcMain.handle(CALL_CHANNEL, (event, method: unknown, input: unknown) =>
