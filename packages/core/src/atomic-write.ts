@@ -11,13 +11,13 @@ import { resolveInVault, type VaultPath } from "./vault-path.js";
 const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "ENOSYS", "EXDEV"]);
 
 /**
- * Writes `text` to a temp file in .ngz/tmp/ and moves it into place in one step, so a crash
+ * Writes `text` (or exact bytes) to a temp file in .ngz/tmp/ and moves it into place in one step, so a crash
  * leaves the old file or the new one, never half of each. `create` never replaces a file.
  */
 export async function writeAtomic(
   vault: string,
   target: VaultPath,
-  text: string,
+  text: string | Uint8Array,
   mode: "create" | "replace",
 ): Promise<void> {
   const tmpDir = resolveInVault(vault, ".ngz/tmp").abs;
@@ -25,7 +25,7 @@ export async function writeAtomic(
   try {
     await mkdir(tmpDir, { recursive: true });
     await mkdir(dirname(target.abs), { recursive: true });
-    await writeFile(tmp, text, { encoding: "utf8", flush: true });
+    await writeFile(tmp, text, { encoding: "utf8", flush: true }); // bytes are written as they are
     if (mode === "replace") await rename(tmp, target.abs);
     else await placeNew(tmp, target);
   } catch (cause) {

@@ -1,15 +1,30 @@
 // The open vault in the main process: one index kept open, kept current by a watcher, and the
 // vault's settings read once for saving (docs/SPEC.md §3). No Electron here, so it is tested
-// with plain Node; index.ts connects `onChanged` to the windows.
-import type {
-  ApiInput,
-  ApiOutput,
-  CaptureWarning,
-  EntrySummary,
-  ProjectFrontmatter,
-  TodayGroup,
+// with plain Node; index.ts connects `onChanged` to the windows. It also keeps the undo
+// history of this session (ADR-0024 §5): one service per open vault, so the history goes
+// when the app closes or another vault opens.
+import {
+  type ApiInput,
+  type ApiOutput,
+  type CaptureWarning,
+  type EntrySummary,
+  NgzError,
+  type NgzErrorCode,
+  type ProjectFrontmatter,
+  type TodayGroup,
+  type UndoneAction,
 } from "@ngz/contracts";
-import { createProject, VaultIndex, type VaultWatcher, watchVault } from "@ngz/core";
+import {
+  createProject,
+  type FileSnapshot,
+  moveToTrash,
+  restoreFromTrash,
+  snapshotFile,
+  VaultIndex,
+  type VaultWatcher,
+  watchVault,
+  writeBack,
+} from "@ngz/core";
 import {
   type CaptureVault,
   captureEntry,
@@ -32,6 +47,33 @@ export interface VaultServiceOptions {
   readonly settleMs?: number | undefined;
 }
 
+/**
+ * One action undo can take back, with what it needs to: where a trashed file went, or the
+ * file's bytes from before a change and its hash right after.
+ */
+type UndoStep =
+  | { readonly action: "trash"; readonly from: string; readonly to: string; readonly hash: string }
+  | {
+      readonly action: "change";
+      readonly field: "type" | "project" | "due" | "occurred";
+      readonly before: FileSnapshot;
+      readonly after: string;
+    }
+  | { readonly action: "edit"; readonly before: FileSnapshot; readonly after: string }
+  | {
+      readonly action: "resolve";
+      readonly loop: string;
+      readonly resolution: string;
+      readonly hash: string;
+    };
+
+/** An undo that fails with one of these can never work, so the action leaves the history. */
+const UNDO_IMPOSSIBLE: ReadonlySet<NgzErrorCode> = new Set([
+  "VAULT_FILE_CHANGED",
+  "VAULT_FILE_NOT_FOUND",
+  "VAULT_FILE_EXISTS",
+]);
+
 /** A change to one of these means the settings used for saving must be read again. */
 function changesSettings(path: string): boolean {
   return (
@@ -44,6 +86,9 @@ function changesSettings(path: string): boolean {
 }
 
 export class VaultService {
+  /** This session's undoable actions, oldest first. */
+  private readonly history: UndoStep[] = [];
+
   private constructor(
     private readonly options: VaultServiceOptions,
     private readonly index: VaultIndex,
@@ -151,7 +196,15 @@ export class VaultService {
    * if the file changed since; the index is updated before this returns.
    */
   async update(input: ApiInput<"entry.update">, now?: Date): Promise<ApiOutput<"entry.update">> {
+    // The copy for undo must be what the edit replaces: the file as read for editing.
+    const before = await this.snapshotIfThere(input.path);
+    if (before !== undefined && before.hash !== input.hash) {
+      throw new NgzError("VAULT_FILE_CHANGED", `${input.path} changed on disk since it was read`);
+    }
     const saved = await editEntry(this.context, input, input.text, now);
+    if (saved.changed && before !== undefined && saved.hash !== null) {
+      this.history.push({ action: "edit", before, after: saved.hash });
+    }
     const warnings: CaptureWarning[] = [...this.context.warnings, ...saved.warnings];
     if (saved.changed) {
       try {
@@ -197,9 +250,20 @@ export class VaultService {
 
   /** Changes one field: `t`, `p` or `d` (ADR-0024). The index has it when this returns. */
   async change(input: ApiInput<"entry.change">, now?: Date): Promise<ApiOutput<"entry.change">> {
-    const saved = await changeEntry(this.context, input.path, input.change, now);
-    if (saved.changed) await this.indexSaved(saved.path, "a change");
-    return saved;
+    const before = await snapshotFile(this.options.vault, input.path);
+    const saved = await changeEntry(this.context, input.path, input.change, now, before.hash);
+    if (saved.changed) {
+      if (saved.hash !== null) {
+        this.history.push({
+          action: "change",
+          field: input.change.field,
+          before,
+          after: saved.hash,
+        });
+      }
+      await this.indexSaved([saved.path], "a change");
+    }
+    return { path: saved.path, entry: saved.entry, changed: saved.changed };
   }
 
   /** Resolves an open loop with a `resolution` entry: `x` (ADR-0024 §6). */
@@ -212,8 +276,81 @@ export class VaultService {
       (id) => open.has(id),
       now,
     );
-    await this.indexSaved(saved.path, "resolving a loop");
-    return saved;
+    if (saved.hash !== null) {
+      this.history.push({
+        action: "resolve",
+        loop: input.path,
+        resolution: saved.path,
+        hash: saved.hash,
+      });
+    }
+    await this.indexSaved([saved.path], "resolving a loop");
+    return { path: saved.path, entry: saved.entry };
+  }
+
+  /** Moves an entry to `.trash/`: `Del` (M1.8c). Undo puts it back. */
+  async trash(path: string): Promise<ApiOutput<"entry.trash">> {
+    const { hash } = await snapshotFile(this.options.vault, path);
+    const moved = await moveToTrash(this.options.vault, path, { hash });
+    this.history.push({ action: "trash", from: moved.from, to: moved.to, hash });
+    await this.indexSaved([moved.from], "moving to the trash");
+    return { path: moved.from, trashed: moved.to };
+  }
+
+  /**
+   * Takes back the newest action in the history (ADR-0024 §5). An undo that can never work
+   * (the file changed, is gone, or its place is taken) drops the action and throws; any other
+   * failure keeps it, to try again.
+   */
+  async undo(): Promise<ApiOutput<"entry.undo">> {
+    // Taken off before any wait, so two undos at once never take back the same action.
+    const step = this.history.pop();
+    if (step === undefined) return {};
+    let undone: UndoneAction;
+    let paths: string[];
+    try {
+      [undone, paths] = await this.undoStep(step);
+    } catch (error) {
+      if (!(error instanceof NgzError && UNDO_IMPOSSIBLE.has(error.code))) {
+        this.history.push(step);
+      }
+      throw error;
+    }
+    await this.indexSaved(paths, "an undo");
+    return { undone };
+  }
+
+  /** Undoes one step; gives what was undone and the vault paths that changed. */
+  private async undoStep(step: UndoStep): Promise<[UndoneAction, string[]]> {
+    const vault = this.options.vault;
+    switch (step.action) {
+      case "trash":
+        await restoreFromTrash(vault, step.to, step.from, { hash: step.hash });
+        return [{ action: "trash", path: step.from }, [step.from]];
+      case "change":
+        await writeBack(vault, step.before, step.after);
+        return [
+          { action: "change", field: step.field, path: step.before.path },
+          [step.before.path],
+        ];
+      case "edit":
+        await writeBack(vault, step.before, step.after);
+        return [{ action: "edit", path: step.before.path }, [step.before.path]];
+      case "resolve":
+        // Never deleted (CLAUDE.md hard rule 1): the resolution goes to the trash.
+        await moveToTrash(vault, step.resolution, { hash: step.hash });
+        return [{ action: "resolve", path: step.loop }, [step.resolution]];
+    }
+  }
+
+  /** A copy of the file for undo, or undefined when it is not there (the save then says why). */
+  private async snapshotIfThere(path: string): Promise<FileSnapshot | undefined> {
+    try {
+      return await snapshotFile(this.options.vault, path);
+    } catch (error) {
+      if (error instanceof NgzError && error.code === "VAULT_FILE_NOT_FOUND") return undefined;
+      throw error;
+    }
   }
 
   /** Ids of the open loops, from the index. */
@@ -221,14 +358,14 @@ export class VaultService {
     return new Set(this.index.openLoops().map((e) => e.id));
   }
 
-  /** Puts a saved file in the index and tells the windows; a failure is logged, not thrown. */
-  private async indexSaved(path: string, what: string): Promise<void> {
+  /** Puts saved files in the index and tells the windows; a failure is logged, not thrown. */
+  private async indexSaved(paths: string[], what: string): Promise<void> {
     try {
-      await this.index.update([path]);
+      await this.index.update(paths);
     } catch (error) {
       this.options.log(`updating the index after ${what} failed`, error);
     }
-    this.options.onChanged([path]);
+    this.options.onChanged(paths);
   }
 
   private withLabel(entry: EntrySummary) {

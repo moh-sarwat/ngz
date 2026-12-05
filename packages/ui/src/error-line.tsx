@@ -22,6 +22,12 @@ export function errorCode(error: unknown): NgzErrorCode {
   return error instanceof NgzError ? error.code : "API_FAILED";
 }
 
+/** The key under `errors.` that explains a failed call, or `other`. */
+export function errorKey(error: unknown): Explained | "other" {
+  const code = errorCode(error);
+  return EXPLAINED.includes(code) ? (code as Explained) : "other";
+}
+
 export function ErrorLine({ code }: { code: NgzErrorCode }) {
   const { t } = useTranslation();
   const key = EXPLAINED.includes(code) ? code : "other";

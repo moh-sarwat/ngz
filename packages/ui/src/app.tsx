@@ -11,6 +11,7 @@ import { type AppInfoLine, loadAppInfoLine } from "./app-info.js";
 import { CaptureScreen } from "./capture/capture-screen.js";
 import { FirstRun } from "./first-run/first-run.js";
 import { switchLanguage } from "./i18n/i18n.js";
+import { Undo } from "./lists/undo.js";
 import { CheatSheet, Keys } from "./shortcuts/cheat-sheet.js";
 import {
   isMac,
@@ -133,7 +134,11 @@ function Home({
         </p>
       ) : null}
       {warnings.length > 0 ? <RemapWarnings warnings={warnings} /> : null}
-      {api !== undefined && vaultOpen ? <CaptureScreen api={api} /> : null}
+      {api !== undefined && vaultOpen ? (
+        <Undo api={api}>
+          <CaptureScreen api={api} />
+        </Undo>
+      ) : null}
     </>
   );
 }

@@ -152,6 +152,31 @@ export const en = {
       empty: "Type a date first.",
       clearsDue: "Leave it empty to remove the due date.",
     },
+    /** Del: move to the trash, with an undo toast (M1.8c). */
+    trash: {
+      done: "Moved to the trash.",
+      undo: "Undo",
+    },
+  },
+  /** What Ctrl/Cmd+Z took back, or why it couldn't (ADR-0024 §5). */
+  undo: {
+    trash: "Put back from the trash.",
+    change: {
+      type: "Type changed back.",
+      project: "Moved back to its project.",
+      due: "Due date changed back.",
+      occurred: "Date changed back.",
+    },
+    edit: "Edit undone.",
+    resolve: "Open again. Its resolution is in the trash.",
+    nothing: "Nothing to undo.",
+    failed: {
+      VAULT_FILE_CHANGED: "Can't undo: the file changed since, so NGZ left it as it is.",
+      VAULT_FILE_NOT_FOUND: "Can't undo: the entry isn't in the vault any more.",
+      VAULT_FILE_EXISTS:
+        "Can't undo: another file is where the entry was. The entry is still in the trash.",
+      other: "Undo didn't work. Press it again to retry.",
+    },
   },
   /** The first-run screens (docs/SPEC.md "First run", ADR-0022). */
   firstRun: {

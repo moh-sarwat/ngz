@@ -37,6 +37,10 @@ function setup(run: ApiHandlers["app.info"] = () => info) {
     "entry.update": vi.fn(() => {
       throw new NgzError("VAULT_FILE_CHANGED", "changed");
     }),
+    "entry.trash": vi.fn(() => {
+      throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
+    }),
+    "entry.undo": vi.fn(() => ({})),
   };
   const log = vi.fn<CallContext["log"]>();
   const context: CallContext = { senderUrl: APP_ENTRY_URL, origin: APP_ORIGIN, log };

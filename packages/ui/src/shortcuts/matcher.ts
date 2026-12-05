@@ -80,7 +80,7 @@ export function createShortcutMatcher(
   let pending: { press: KeyPress; at: number } | undefined;
 
   const live = (mode: ShortcutMode, enabled: (id: ShortcutId) => boolean) =>
-    bindings.filter((b) => shortcutModes(b.where, b.sequence)[mode] && enabled(b.id));
+    bindings.filter((b) => shortcutModes(b.where, b.sequence, b.id)[mode] && enabled(b.id));
 
   return {
     press(press, mode, enabled, now) {

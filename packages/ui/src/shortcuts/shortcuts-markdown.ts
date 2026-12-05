@@ -20,6 +20,8 @@ export function shortcutsMarkdown(messages: Messages): string {
     "- `Mod` is Ctrl on Windows and Linux, and Cmd on macOS.",
     "- Two keys with a space between them (`G P`) are pressed one after the other, within 800 ms.",
     "- Keys for lists and screens work while you are not typing. Press `Esc` to leave the input.",
+    "- While you type in a text box, `Mod+Z` undoes your typing there; elsewhere it undoes",
+    "  NGZ's last action.",
     "",
     "To change a key, put the action's id under `shortcuts:` in your vault's `ngz.yaml`",
     "(see [VAULT_FORMAT.md](VAULT_FORMAT.md)):",

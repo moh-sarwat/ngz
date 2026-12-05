@@ -125,3 +125,38 @@ describe("entry.resolve", () => {
     expect(input.safeParse({ path: "entries/2026/12/x.md", text: "  " }).success).toBe(false);
   });
 });
+
+describe("entry.trash", () => {
+  const input = apiCalls["entry.trash"].input;
+
+  it("takes an entry path inside the vault, never a project or a file outside entries/", () => {
+    expect(input.safeParse({ path: "entries/2026/12/x.md" }).success).toBe(true);
+    expect(input.safeParse({ path: "projects/atlas.md" }).success).toBe(false);
+    expect(input.safeParse({ path: "entries/../ngz.yaml.md" }).success).toBe(false);
+    expect(input.safeParse({ path: ".trash/entries/2026/12/x.md" }).success).toBe(false);
+  });
+});
+
+describe("entry.undo", () => {
+  const { input, output } = apiCalls["entry.undo"];
+
+  it("takes nothing", () => {
+    expect(input.safeParse({}).success).toBe(true);
+    expect(input.safeParse({ path: "entries/2026/12/x.md" }).success).toBe(false);
+  });
+
+  it("says what it undid, or nothing when there was nothing to undo", () => {
+    const path = "entries/2026/12/x.md";
+    expect(output.safeParse({}).success).toBe(true);
+    for (const undone of [
+      { action: "trash", path },
+      { action: "change", field: "due", path },
+      { action: "edit", path },
+      { action: "resolve", path },
+    ]) {
+      expect(output.safeParse({ undone }).success).toBe(true);
+    }
+    expect(output.safeParse({ undone: { action: "change", path } }).success).toBe(false);
+    expect(output.safeParse({ undone: { action: "capture", path } }).success).toBe(false);
+  });
+});

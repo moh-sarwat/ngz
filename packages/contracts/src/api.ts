@@ -14,6 +14,7 @@ import {
   ReadDate,
   TodayGroup,
   TypeChoice,
+  UndoneAction,
 } from "./capture.js";
 import { EntryFrontmatter } from "./entry.js";
 import { NgzErrorCode } from "./errors.js";
@@ -221,6 +222,30 @@ export const apiCalls = {
         .refine((t) => t.trim() !== "", "there is no text to save"),
     }),
     output: z.strictObject({ path: z.string().min(1), entry: EntryFrontmatter }),
+  },
+  /**
+   * Moves an entry to `.trash/`, keeping its path there: `Del` in a list (M1.8c). Nothing is
+   * deleted, and `entry.undo` puts it back. `VAULT_FILE_NOT_FOUND` if it is gone.
+   */
+  "entry.trash": {
+    input: z.strictObject({ path: EntryPath }),
+    output: z.strictObject({
+      path: EntryPath,
+      /** Where it is now, e.g. `.trash/entries/2026/12/…~2.md`. */
+      trashed: z.string().min(1),
+    }),
+  },
+  /**
+   * Takes back the newest list action or edit of this session that is not undone yet
+   * (ADR-0024 §5): `undone` is absent when there is none. The history is kept until the app
+   * closes or another vault opens. When the file changed since the action
+   * (`VAULT_FILE_CHANGED`), is gone (`VAULT_FILE_NOT_FOUND`) or its old place is taken
+   * (`VAULT_FILE_EXISTS`), nothing is written and the action leaves the history, so the
+   * next undo reaches the one before it. Any other failure keeps it, to try again.
+   */
+  "entry.undo": {
+    input: z.strictObject({}),
+    output: z.strictObject({ undone: UndoneAction.optional() }),
   },
 } as const;
 

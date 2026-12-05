@@ -6,6 +6,7 @@ import {
   parseShortcut,
   resolveShortcuts,
   SHORTCUT_ACTIONS,
+  shortcutModes,
 } from "./shortcuts.js";
 
 const plain = { mod: false, ctrl: false, alt: false, shift: false, meta: false };
@@ -173,5 +174,20 @@ describe("chordLabels", () => {
       const shown = labels(action.keys, false);
       expect(withoutMod(shown), action.id).toEqual(withoutMod(action.keys));
     }
+  });
+});
+
+describe("shortcutModes", () => {
+  const modZ = [chord("KeyZ", { mod: true })];
+
+  it("leaves Ctrl/Cmd+Z to a text box while typing, and undoes elsewhere", () => {
+    expect(shortcutModes("app", modZ, "undo")).toEqual({ typing: false, navigating: true });
+  });
+
+  it("keeps other app-wide keys with a modifier live while typing", () => {
+    const modK = [chord("KeyK", { mod: true })];
+    expect(shortcutModes("app", modK, "palette.open")).toEqual({ typing: true, navigating: true });
+    // A remap of undo onto other keys still leaves them to the text box.
+    expect(shortcutModes("app", modK, "undo").typing).toBe(false);
   });
 });

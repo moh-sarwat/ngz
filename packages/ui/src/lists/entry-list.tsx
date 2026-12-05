@@ -6,7 +6,8 @@
 // anywhere outside an input), `Enter` opens the entry in place to show all of it, `Enter` or
 // `Esc` folds it back, `e` edits it in the capture input. Given the API, `x` resolves an open
 // loop and `t`/`p`/`d` change the type, project and date, each in a small box under the entry
-// (entry-panel.tsx). The list scrolls with the page.
+// (entry-panel.tsx), and `Del` moves the entry to the trash with an undo toast (undo.tsx).
+// The list scrolls with the page.
 import { SYSTEM_TYPES, type TodayEntry } from "@ngz/contracts";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -20,9 +21,11 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "../api/client.js";
+import { errorKey } from "../error-line.js";
 import { useShortcut } from "../shortcuts/shortcuts.js";
 import { EntryDetails } from "./entry-details.js";
 import { type Choices, EntryPanel, firstLine, type PanelKind } from "./entry-panel.js";
+import { useTrashedToast } from "./undo.js";
 
 export { firstLine };
 
@@ -126,6 +129,7 @@ export function EntryList({
   const { t, i18n } = useTranslation();
   const listRef = useRef<HTMLUListElement>(null);
   const choices = useChoices(api);
+  const trashedToast = useTrashedToast();
 
   const { rows, entries } = useMemo(() => {
     const rows: Row[] = [];
@@ -279,6 +283,18 @@ export function EntryList({
   useShortcut("list.changeType", () => act("type"), canAct);
   useShortcut("list.changeProject", () => act("project"), canAct);
   useShortcut("list.changeDate", () => act("date"), canAct);
+
+  /** `Del`: to the trash. The list reloads without it, and focus goes to the entry in its place. */
+  const trash = () => {
+    if (active === undefined || api === undefined) return;
+    const { path } = active;
+    setNotice(undefined);
+    api.call("entry.trash", { path }).then(
+      () => trashedToast?.(),
+      (error: unknown) => setNotice({ path, text: t(`errors.${errorKey(error)}`) }),
+    );
+  };
+  useShortcut("list.trash", trash, keys && api !== undefined);
 
   /** Closes the box; focus goes back to its entry, wherever the list now shows it. */
   const closePanel = () => {
