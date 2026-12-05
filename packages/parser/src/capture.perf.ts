@@ -24,11 +24,17 @@ it(`saves a typed line to disk in under ${LIMIT_MS} ms`, async () => {
   const context = await loadCaptureVault(vault);
   const line = (i: number) =>
     `#atlas !a send the signed contract ${i} to @sara due:next friday +legal ثم المتابعة غداً`;
-  for (let i = 0; i < 10; i++) await captureEntry(context, line(i), { source: "typed" });
+  // Each save gets its own millisecond: the file name holds the id's time part, so two saves
+  // in one millisecond (easy on a fast machine) would name the same file.
+  const base = Date.now();
+  let n = 0;
+  const save = (i: number) =>
+    captureEntry(context, line(i), { source: "typed", now: new Date(base + n++) });
+  for (let i = 0; i < 10; i++) await save(i);
   const runs: number[] = [];
   for (let i = 0; i < 100; i++) {
     const start = performance.now();
-    await captureEntry(context, line(i), { source: "typed" });
+    await save(i);
     runs.push(performance.now() - start);
   }
   runs.sort((a, b) => a - b);
