@@ -21,6 +21,9 @@ function setup(run: ApiHandlers["app.info"] = () => info) {
     "project.view": vi.fn(() => {
       throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
     }),
+    "project.setStatus": vi.fn(() => {
+      throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
+    }),
     "entry.capture": vi.fn(() => {
       throw new NgzError("VAULT_NOT_OPEN", "no vault is open");
     }),
@@ -159,6 +162,9 @@ describe("handleCall", () => {
       ["project.add", { slug: "atlas", name: "  " }],
       ["project.view", { slug: "../etc" }],
       ["project.view", {}],
+      ["project.setStatus", { slug: "../etc", status: "done", text: "x" }],
+      ["project.setStatus", { slug: "atlas", status: "finished", text: "x" }],
+      ["project.setStatus", { slug: "atlas", status: "done", text: "  " }],
     ] as const) {
       const result = await handleCall(handlers, method, input, context);
       expect(result).toMatchObject({ ok: false, error: { code: "API_INPUT_INVALID" } });
@@ -167,6 +173,7 @@ describe("handleCall", () => {
     expect(handlers["vault.create"]).not.toHaveBeenCalled();
     expect(handlers["project.add"]).not.toHaveBeenCalled();
     expect(handlers["project.view"]).not.toHaveBeenCalled();
+    expect(handlers["project.setStatus"]).not.toHaveBeenCalled();
   });
 
   it("logs an unexpected error and returns API_FAILED without its details", async () => {

@@ -39,7 +39,7 @@ export function firstLine(body: string): string {
 }
 
 /** One save at a time; a failure is shown and the box stays open to try again. */
-function useSave(close: () => void) {
+export function useSave(close: () => void) {
   const [error, setError] = useState<NgzErrorCode>();
   const busy = useRef(false);
   const run = (call: () => Promise<unknown>) => {
@@ -59,13 +59,13 @@ function change(api: ApiClient, entry: ListEntry, c: EntryChange) {
 }
 
 /** Focus goes into the box when it opens. */
-function useFocusOnOpen<T extends HTMLElement>() {
+export function useFocusOnOpen<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => ref.current?.focus(), []);
   return ref;
 }
 
-function Shell({
+export function Shell({
   labelId,
   label,
   save,

@@ -55,6 +55,20 @@ and renaming projects (M1.9c).
 
 New bridge calls: `project.list`, `project.view`. The vault format is unchanged.
 
+## Smaller choices (M1.9b)
+
+10. **`s` opens a box under the status line**, like the boxes under list entries. It lists
+    the five statuses, starting on the one set now; `1`–`5` (by physical key, so they work
+    on an Arabic layout) or the arrows and `Enter` pick one. Then the note box: `Enter`
+    saves, `Esc` closes without saving. Focus goes back to where it was.
+11. **A "Set status" button with its key** sits beside the status line, so the action is
+    visible and works with a click too.
+12. **`Ctrl/Cmd+Z` takes back an `s`**, as it does an `x`: the new `status` entry goes to
+    `.trash/` (never deleted), so the status before it shows again.
+
+New bridge call: `project.setStatus`. The vault format is unchanged: a `status` entry was
+already part of it.
+
 ## Alternatives rejected
 
 - **`g p` returning to the last project, the picker on a second press:** two different

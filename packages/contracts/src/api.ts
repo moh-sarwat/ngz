@@ -17,7 +17,7 @@ import {
   UndoneAction,
   Vocabulary,
 } from "./capture.js";
-import { EntryFrontmatter } from "./entry.js";
+import { EntryFrontmatter, ProjectStatus } from "./entry.js";
 import { NgzErrorCode } from "./errors.js";
 import { Handle, Slug } from "./primitives.js";
 import { ProjectFrontmatter } from "./project.js";
@@ -120,6 +120,22 @@ export const apiCalls = {
   "project.view": {
     input: z.strictObject({ slug: Slug }),
     output: ProjectView,
+  },
+  /**
+   * Sets a project's status: `s` on the project screen (ADR-0025 §3). Saves a new `status`
+   * entry in the project with `text` as its body. `VAULT_FILE_NOT_FOUND` when the vault has
+   * no such project file. `Ctrl/Cmd+Z` takes it back.
+   */
+  "project.setStatus": {
+    input: z.strictObject({
+      slug: Slug,
+      status: ProjectStatus,
+      text: z
+        .string()
+        .max(100_000)
+        .refine((t) => t.trim() !== "", "there is no text to save"),
+    }),
+    output: z.strictObject({ path: z.string().min(1), entry: EntryFrontmatter }),
   },
   /**
    * Saves one typed line as an entry, as `ngz add` does: tokens and rules, no AI. The entry

@@ -598,6 +598,36 @@ describe("the project screen (M1.9a)", () => {
   });
 });
 
+describe("setting a status (M1.9b)", () => {
+  it("saves a status entry the card shows, and undo puts the status back", async () => {
+    const svc = await open();
+    const saved = await svc.setStatus(
+      { slug: "harbor", status: "blocked", text: "waiting on legal" },
+      now,
+    );
+    expect(apiCalls["project.setStatus"].output.safeParse(saved).success).toBe(true);
+    expect(saved.entry).toMatchObject({ type: "status", project: "harbor", status: "blocked" });
+    expect(changed()).toContain(saved.path);
+    const view = svc.projectView("harbor");
+    expect(view.status).toBe("blocked");
+    expect(view.statusEntry?.body.trim()).toBe("waiting on legal");
+    expect(view.timeline.map((e) => e.type)).toContain("status");
+
+    expect((await svc.undo()).undone).toEqual({ action: "status", project: "harbor" });
+    // Never deleted: the status entry is in the trash, and the project has no status again.
+    expect(await readFile(join(vault, ".trash", saved.path), "utf8")).toContain("waiting on legal");
+    expect(svc.projectView("harbor").status).toBe("unset");
+  });
+
+  it("refuses a project with no file and records nothing to undo", async () => {
+    const svc = await open();
+    await expect(
+      svc.setStatus({ slug: "nowhere", status: "done", text: "x" }, now),
+    ).rejects.toMatchObject({ code: "VAULT_FILE_NOT_FOUND" });
+    expect(await svc.undo()).toEqual({});
+  });
+});
+
 describe("suggestions in the capture input (M1.7c)", () => {
   it("gives the projects not archived, the types and the people, with aliases", async () => {
     await writeFile(
