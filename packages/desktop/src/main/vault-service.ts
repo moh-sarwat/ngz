@@ -177,6 +177,95 @@ export class VaultService {
     return { groups: inbox === undefined ? [...groups.values()] : [...groups.values(), inbox] };
   }
 
+  /**
+   * The projects `g p` offers (ADR-0025 §1): not archived, the newest logged first, then
+   * those with no entries by name.
+   */
+  projectList(): ApiOutput<"project.list"> {
+    const status = new Map(this.index.projectStates().map((p) => [p.slug, p.status]));
+    const lastLogged = this.index.lastLogged();
+    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+    const projects = this.context.projects
+      .filter((p) => p.archived !== true)
+      .map((p) => {
+        const logged = lastLogged.get(p.slug);
+        return {
+          slug: p.slug,
+          name: p.name,
+          aliases: p.aliases ?? [],
+          status: status.get(p.slug) ?? ("unset" as const),
+          ...(logged === undefined ? {} : { lastLogged: logged }),
+        };
+      })
+      .sort((a, b) => {
+        if (a.lastLogged === undefined || b.lastLogged === undefined) {
+          if (a.lastLogged !== b.lastLogged) return a.lastLogged === undefined ? 1 : -1;
+          return byName(a, b);
+        }
+        return Date.parse(b.lastLogged) - Date.parse(a.lastLogged) || byName(a, b);
+      });
+    return { projects };
+  }
+
+  /**
+   * One project's status card and timeline (ADR-0025 §2). Throws `VAULT_FILE_NOT_FOUND`
+   * when the vault has no project file with that slug.
+   */
+  projectView(slug: string): ApiOutput<"project.view"> {
+    const state = this.index.projectStates().find((p) => p.slug === slug);
+    if (state === undefined) {
+      throw new NgzError("VAULT_FILE_NOT_FOUND", `there is no project "${slug}"`);
+    }
+    const loops = this.index.openLoops({ project: slug });
+    const open = new Set(loops.map((e) => e.id));
+    const listed = (entry: EntrySummary) => ({
+      ...this.withLabel(entry),
+      open: open.has(entry.id),
+    });
+
+    const counts = new Map<string, number>();
+    for (const loop of loops) counts.set(loop.type, (counts.get(loop.type) ?? 0) + 1);
+    const types = this.context.types;
+    const loopCounts = [
+      ...types.map((t) => t.key).filter((key) => counts.has(key)),
+      // A loop whose type left types.yaml (counted by the built-in list): after the rest.
+      ...[...counts.keys()].filter((key) => !types.some((t) => t.key === key)).sort(),
+    ].map((key) => {
+      const { typeLabel } = this.withLabel({ type: key });
+      return {
+        type: key,
+        label: typeLabel.label,
+        labelAr: typeLabel.labelAr,
+        count: counts.get(key) ?? 0,
+      };
+    });
+
+    const dueTypes = new Set(types.filter((t) => t.fields?.includes("due")).map((t) => t.key));
+    // Loops come oldest first; a stable sort by due date keeps that order within a date.
+    const nextActions = loops
+      .filter((e) => dueTypes.has(e.type))
+      .sort((a, b) => {
+        if (a.due === undefined || b.due === undefined) {
+          return a.due === b.due ? 0 : a.due === undefined ? 1 : -1;
+        }
+        return a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
+      })
+      .map(listed);
+
+    const timeline = this.index.entries({ project: slug }).map(listed);
+    const decisions = timeline.filter((e) => e.type === "decision").slice(0, 5);
+    const { statusEntry } = state;
+    return {
+      project: { slug: state.slug, name: state.name, archived: state.archived },
+      status: state.status,
+      ...(statusEntry === undefined ? {} : { statusEntry: listed(statusEntry) }),
+      loops: loopCounts,
+      nextActions,
+      decisions,
+      timeline,
+    };
+  }
+
   /** The newest entry in the vault as text to edit, or nothing when it has none. */
   async latest(): Promise<ApiOutput<"entry.latest">> {
     const newest = this.index.newestEntry();
@@ -368,7 +457,7 @@ export class VaultService {
     this.options.onChanged(paths);
   }
 
-  private withLabel(entry: EntrySummary) {
+  private withLabel<T extends Pick<EntrySummary, "type">>(entry: T) {
     const labels = this.context.typeLabels.get(entry.type);
     return {
       ...entry,

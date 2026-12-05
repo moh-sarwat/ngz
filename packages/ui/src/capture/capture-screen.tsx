@@ -53,10 +53,23 @@ interface Editing {
 /** Why nothing was opened to edit. */
 type NotOpened = "nothing" | "inputBusy";
 
-export function CaptureScreen({ api }: { api: ApiClient }) {
+export function CaptureScreen({
+  api,
+  draft = "",
+  onDraftChange,
+  editPath,
+}: {
+  api: ApiClient;
+  /** Text typed and not saved when the screen was left; it comes back (ADR-0025 §7). */
+  draft?: string;
+  /** Told the text not saved yet; an entry being edited counts as none. */
+  onDraftChange?: (text: string) => void;
+  /** An entry to open in the input on arrival: `e` on another screen. */
+  editPath?: string | undefined;
+}) {
   const { t } = useTranslation();
   const ids = useId();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(draft);
   const [preview, setPreview] = useState<CapturePreview>();
   const [saved, setSaved] = useState<Saved>();
   const [error, setError] = useState<NgzErrorCode>();
@@ -96,6 +109,12 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
 
   // Keyboard first: the screen opens with the cursor in the input.
   useEffect(() => input.current?.focus(), []);
+  // Text brought back from before the screen was left shows its chips again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on arrival.
+  useEffect(() => requestPreview(latestText.current), []);
+  const draftRef = useRef(onDraftChange);
+  draftRef.current = onDraftChange;
+  useEffect(() => draftRef.current?.(editing === undefined ? text : ""), [text, editing]);
   useEffect(() => {
     if (ask !== undefined) slugInput.current?.focus();
   }, [ask]);
@@ -207,6 +226,12 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
   /** `e` on a list item: that entry. */
   const editFromList = (path: string) =>
     openForEdit("list", async () => (await api.call("entry.read", { path })).entry);
+
+  // `e` on the project screen brought us here with an entry to open.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per entry asked for.
+  useEffect(() => {
+    if (editPath !== undefined) void editFromList(editPath);
+  }, [editPath]);
 
   const cancelEdit = () => {
     previewSeq.current++;

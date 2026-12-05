@@ -160,3 +160,28 @@ describe("entry.undo", () => {
     expect(output.safeParse({ undone: { action: "capture", path } }).success).toBe(false);
   });
 });
+
+describe("project.view", () => {
+  const { input, output } = apiCalls["project.view"];
+
+  it("takes a slug, never a path", () => {
+    expect(input.safeParse({ slug: "atlas" }).success).toBe(true);
+    for (const slug of ["../atlas", "projects/atlas.md", "Atlas", ""]) {
+      expect(input.safeParse({ slug }).success).toBe(false);
+    }
+  });
+
+  it("counts only types that have open loops", () => {
+    const view = {
+      project: { slug: "atlas", name: "Atlas", archived: false },
+      status: "unset",
+      loops: [{ type: "risk", label: "Risk", labelAr: "مخاطرة", count: 1 }],
+      nextActions: [],
+      decisions: [],
+      timeline: [],
+    };
+    expect(output.safeParse(view).success).toBe(true);
+    const none = { ...view, loops: [{ ...view.loops[0], count: 0 }] };
+    expect(output.safeParse(none).success).toBe(false);
+  });
+});

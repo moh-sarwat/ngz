@@ -1,10 +1,10 @@
 // The app's root. With no vault open it shows the first run (ADR-0022); with one, the capture
-// screen (ADR-0023) under a header with the app's version, which says what failed, with the
-// error code. Every string comes from i18next (CLAUDE.md hard rule 7). The shortcut
+// screen (ADR-0023) or a project's (ADR-0025) under a header with the app's version, which
+// says what failed, with the error code. Every string comes from i18next (CLAUDE.md hard rule 7). The shortcut
 // provider wraps everything, so every screen can handle keys (ADR-0021); `?` opens the
 // cheat sheet over the page.
 import type { ShortcutBinding, ShortcutRemapWarning } from "@ngz/contracts";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "./api/client.js";
 import { type AppInfoLine, loadAppInfoLine } from "./app-info.js";
@@ -12,7 +12,9 @@ import { CaptureScreen } from "./capture/capture-screen.js";
 import { FirstRun } from "./first-run/first-run.js";
 import { switchLanguage } from "./i18n/i18n.js";
 import { Undo } from "./lists/undo.js";
-import { CheatSheet, Keys } from "./shortcuts/cheat-sheet.js";
+import { ProjectPicker } from "./project/project-picker.js";
+import { ProjectScreen } from "./project/project-screen.js";
+import { ActionKeys, CheatSheet, Keys } from "./shortcuts/cheat-sheet.js";
 import {
   isMac,
   ShortcutProvider,
@@ -134,12 +136,77 @@ function Home({
         </p>
       ) : null}
       {warnings.length > 0 ? <RemapWarnings warnings={warnings} /> : null}
-      {api !== undefined && vaultOpen ? (
-        <Undo api={api}>
-          <CaptureScreen api={api} />
-        </Undo>
-      ) : null}
+      {api !== undefined && vaultOpen ? <Screens api={api} /> : null}
     </>
+  );
+}
+
+/** Where the app is: capture, with an entry to open if `e` brought us here, or a project. */
+type Screen = { kind: "capture"; editPath?: string } | { kind: "project"; slug: string };
+
+/**
+ * The screens of an open vault (ADR-0025 §7, §8): `g c` goes to capture, `g p` opens the
+ * picker over whichever screen is shown. Text typed and not saved in the capture input is
+ * kept while another screen is shown.
+ */
+function Screens({ api }: { api: ApiClient }) {
+  const { t } = useTranslation();
+  const [screen, setScreen] = useState<Screen>({ kind: "capture" });
+  const [picking, setPicking] = useState(false);
+  const draft = useRef("");
+  // Another vault: its projects are not this one's.
+  useEffect(() => api.on("vault.switched", () => setScreen({ kind: "capture" })), [api]);
+  useShortcut("go.project", () => setPicking(true), !picking);
+  // On the capture screen, `g c` is its own: it puts the cursor in the input.
+  useShortcut("go.capture", () => setScreen({ kind: "capture" }), screen.kind !== "capture");
+  return (
+    <Undo api={api}>
+      {/* Every screen shows the way to the others, with their keys (ADR-0025 §8). */}
+      <nav className="screen-nav" aria-label={t("nav.label")}>
+        <button
+          type="button"
+          aria-current={screen.kind === "capture" ? "page" : undefined}
+          onClick={() => setScreen({ kind: "capture" })}
+        >
+          {t("nav.capture")} <ActionKeys id="go.capture" />
+        </button>
+        <button
+          type="button"
+          aria-current={screen.kind === "project" ? "page" : undefined}
+          onClick={() => setPicking(true)}
+        >
+          {t("nav.projects")} <ActionKeys id="go.project" />
+        </button>
+      </nav>
+      {screen.kind === "capture" ? (
+        <CaptureScreen
+          // A new entry to open is a new arrival.
+          key={screen.editPath ?? ""}
+          api={api}
+          draft={draft.current}
+          onDraftChange={(text) => {
+            draft.current = text;
+          }}
+          editPath={screen.editPath}
+        />
+      ) : (
+        <ProjectScreen
+          api={api}
+          slug={screen.slug}
+          onEdit={(entry) => setScreen({ kind: "capture", editPath: entry.path })}
+        />
+      )}
+      {picking ? (
+        <ProjectPicker
+          api={api}
+          onPick={(slug) => {
+            setPicking(false);
+            setScreen({ kind: "project", slug });
+          }}
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
+    </Undo>
   );
 }
 

@@ -498,3 +498,102 @@ describe("VaultService trash and undo (M1.8c)", () => {
     expect(await again.undo()).toEqual({});
   });
 });
+
+describe("the project screen (M1.9a)", () => {
+  const at = (d: number, h = 9) => new Date(2027, 0, d, h, 0, 0);
+
+  it("lists projects not archived, newest logged first, then those with no entries by name", async () => {
+    await writeFile(
+      join(vault, "projects/old.md"),
+      "---\nv: 1\nslug: old\nname: Old work\narchived: true\n---\n",
+    );
+    const svc = await open();
+    await svc.addProject({ slug: "zeta", name: "Zeta" });
+    await svc.addProject({ slug: "beta", name: "Beta", aliases: ["ب"] });
+    const list = svc.projectList();
+    expect(apiCalls["project.list"].output.safeParse(list).success).toBe(true);
+    // In the example, harbor was logged last (17:10), then atlas (16:00).
+    expect(list.projects.map((p) => p.slug)).toEqual(["harbor", "atlas", "beta", "zeta"]);
+    expect(list.projects[1]).toEqual({
+      slug: "atlas",
+      name: "Atlas checkout redesign",
+      aliases: ["atlas", "checkout", "new checkout", "الدفع الجديد"],
+      status: "on-track",
+      lastLogged: "2026-12-02T16:00:03+03:00",
+    });
+    expect(list.projects[2]).toMatchObject({ aliases: ["ب"], status: "unset" });
+    expect(list.projects[2]?.lastLogged).toBeUndefined();
+
+    await svc.capture("#atlas !n back on it", at(10));
+    expect(svc.projectList().projects.map((p) => p.slug)).toEqual([
+      "atlas",
+      "harbor",
+      "beta",
+      "zeta",
+    ]);
+  });
+
+  it("builds the status card and timeline from the project's entries", async () => {
+    const svc = await open();
+    await svc.capture("#atlas !a send the contract due:2027-01-20", at(10));
+    await svc.capture("#atlas !a call legal", at(11));
+    await svc.capture("#atlas !w vendor quote due:2027-01-12", at(12));
+    await svc.capture("#atlas !r might slip", at(13));
+    await svc.capture("#harbor !a not this project due:2027-01-11", at(14));
+    for (let i = 1; i <= 6; i++) await svc.capture(`#atlas !d decision ${i}`, at(14 + i));
+
+    const view = svc.projectView("atlas");
+    expect(apiCalls["project.view"].output.safeParse(view).success).toBe(true);
+    expect(view.project).toEqual({
+      slug: "atlas",
+      name: "Atlas checkout redesign",
+      archived: false,
+    });
+    expect(view.status).toBe("on-track");
+    expect(view.statusEntry).toMatchObject({
+      type: "status",
+      occurred: "2026-11-30T10:00:00+03:00",
+    });
+    // In types.yaml's order: the example's open blocker, then the new ones.
+    expect(view.loops.map((l) => [l.type, l.count])).toEqual([
+      ["blocker", 1],
+      ["risk", 1],
+      ["action", 2],
+      ["waiting", 1],
+    ]);
+    expect(view.loops[2]).toMatchObject({ label: "Action", labelAr: "إجراء" });
+    // Soonest due first, none last; the example's action is resolved, so it is not here.
+    expect(view.nextActions.map((e) => e.body.trim())).toEqual([
+      "vendor quote",
+      "send the contract",
+      "call legal",
+    ]);
+    expect(view.nextActions.every((e) => e.open)).toBe(true);
+    expect(view.decisions.map((e) => e.body.trim())).toEqual([
+      "decision 6",
+      "decision 5",
+      "decision 4",
+      "decision 3",
+      "decision 2",
+    ]);
+    // Every atlas entry, newest happened first: 10 new, 6 in the example.
+    expect(view.timeline).toHaveLength(16);
+    expect(view.timeline[0]?.body.trim()).toBe("decision 6");
+    expect(view.timeline.at(-1)?.type).toBe("status");
+    expect(view.timeline.some((e) => e.project !== "atlas")).toBe(false);
+  });
+
+  it("says unset for a project with no status, and refuses one with no file", async () => {
+    const svc = await open();
+    const harbor = svc.projectView("harbor");
+    expect(harbor.status).toBe("unset");
+    expect(harbor.statusEntry).toBeUndefined();
+    expect(harbor.loops).toEqual([]);
+    expect(harbor.nextActions).toEqual([]);
+    expect(harbor.decisions).toEqual([]);
+    expect(harbor.timeline.map((e) => e.type)).toEqual(["update"]);
+    expect(() => svc.projectView("nowhere")).toThrow(
+      expect.objectContaining({ code: "VAULT_FILE_NOT_FOUND" }),
+    );
+  });
+});
