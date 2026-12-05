@@ -131,8 +131,9 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.8a Moving through lists.** One shared list, only rows near the screen in the
         page; `j`/`k` move, `Enter` opens an entry in place (`Enter`/`Esc` folds it),
         `e` opens it in the capture input (`entry.read`); today's entries use it.
-  - [ ] **M1.8b Changing entries.** `x` resolves with an optional note; `t`/`p`/`d` change
-        type, project and date (`d` the due date where the type has one).
+  - [x] **M1.8b Changing entries.** `x` resolves with an optional note; `t`/`p`/`d` change
+        type, project and date (`d` the due date where the type has one); small lists for
+        `t` and `p`, typed words for `d` (ADR-0024 addendum).
   - [ ] **M1.8c Trash and undo.** `Del` moves to `.trash/` with an undo toast; `Ctrl/Cmd+Z`
         undoes every list action of this session; putting a file back from `.trash/`.
 - [ ] **M1.9 Project screen (`g p`).** Picker; status card (status, note, date set; open loops

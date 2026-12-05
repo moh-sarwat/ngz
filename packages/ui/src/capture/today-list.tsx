@@ -90,6 +90,7 @@ export function TodayList({
           markedLabel={t("capture.today.editing")}
           whenShown={(entry) => whenShown(entry, today)}
           onEdit={onEdit}
+          api={api}
         />
       )}
     </section>

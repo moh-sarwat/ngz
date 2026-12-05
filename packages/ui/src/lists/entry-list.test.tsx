@@ -47,6 +47,7 @@ const entry = (n: number, over: Partial<ListEntry> = {}): ListEntry => ({
   created: "2026-12-05T09:01:00+03:00",
   people: [],
   tags: [],
+  open: false,
   body: `entry ${n}\nmore of entry ${n}\n`,
   typeLabel: { label: "Note", labelAr: "ملاحظة" },
   ...over,

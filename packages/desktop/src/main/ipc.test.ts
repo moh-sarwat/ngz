@@ -26,6 +26,14 @@ function setup(run: ApiHandlers["app.info"] = () => info) {
     "entry.read": vi.fn(() => {
       throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
     }),
+    "entry.choices": vi.fn(() => ({ types: [], projects: [] })),
+    "entry.readDate": vi.fn(() => ({})),
+    "entry.change": vi.fn(() => {
+      throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
+    }),
+    "entry.resolve": vi.fn(() => {
+      throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
+    }),
     "entry.update": vi.fn(() => {
       throw new NgzError("VAULT_FILE_CHANGED", "changed");
     }),

@@ -166,6 +166,10 @@ function serveApi(
     "entry.latest": async () => (await vault.vault()).latest(),
     "entry.read": async ({ path }) => (await vault.vault()).read(path),
     "entry.update": async (input) => (await vault.vault()).update(input),
+    "entry.choices": async () => (await vault.vault()).choices(),
+    "entry.readDate": async (input) => (await vault.vault()).readDate(input),
+    "entry.change": async (input) => (await vault.vault()).change(input),
+    "entry.resolve": async (input) => (await vault.vault()).resolve(input),
   };
   ipcMain.handle(CALL_CHANNEL, (event, method: unknown, input: unknown) =>
     handleCall(handlers, method, input, {

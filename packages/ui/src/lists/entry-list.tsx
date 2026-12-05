@@ -4,13 +4,27 @@
 //
 // Keys come from the shortcut registry: `j`/`k` move (and bring focus into the list from
 // anywhere outside an input), `Enter` opens the entry in place to show all of it, `Enter` or
-// `Esc` folds it back, `e` edits it in the capture input. The list scrolls with the page.
-import type { TodayEntry } from "@ngz/contracts";
+// `Esc` folds it back, `e` edits it in the capture input. Given the API, `x` resolves an open
+// loop and `t`/`p`/`d` change the type, project and date, each in a small box under the entry
+// (entry-panel.tsx). The list scrolls with the page.
+import { SYSTEM_TYPES, type TodayEntry } from "@ngz/contracts";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
+import type { ApiClient } from "../api/client.js";
 import { useShortcut } from "../shortcuts/shortcuts.js";
 import { EntryDetails } from "./entry-details.js";
+import { type Choices, EntryPanel, firstLine, type PanelKind } from "./entry-panel.js";
+
+export { firstLine };
 
 /** An entry as a list shows it: its summary and its type's labels. */
 export type ListEntry = TodayEntry;
@@ -30,10 +44,39 @@ type Row =
 const HEADING_SIZE = 32;
 const ENTRY_SIZE = 32;
 
-/** The first line of the body, which is what a closed row shows. */
-export function firstLine(body: string): string {
-  return body.trim().split("\n", 1)[0] ?? "";
+/**
+ * What `t` and `p` offer, read once and again when types.yaml, a project or the vault
+ * changes. Undefined until read, or without the API.
+ */
+function useChoices(api: ApiClient | undefined): Choices | undefined {
+  const [choices, setChoices] = useState<Choices>();
+  useEffect(() => {
+    if (api === undefined) return;
+    let live = true;
+    const load = () =>
+      api.call("entry.choices", {}).then(
+        (c) => {
+          if (live) setChoices(c);
+        },
+        (e: unknown) => console.error(e),
+      );
+    void load();
+    const stopChanged = api.on("vault.changed", ({ paths }) => {
+      if (paths.some((p) => p === "types.yaml" || p === "projects" || p.startsWith("projects/"))) {
+        void load();
+      }
+    });
+    const stopSwitched = api.on("vault.switched", () => void load());
+    return () => {
+      live = false;
+      stopChanged();
+      stopSwitched();
+    };
+  }, [api]);
+  return choices;
 }
+
+const isSystemType = (type: string) => (SYSTEM_TYPES as readonly string[]).includes(type);
 
 /** Where `el` starts from the top of the page; the list scrolls with it. */
 function useTopInPage(el: React.RefObject<HTMLElement | null>): number {
@@ -64,7 +107,10 @@ export function EntryList({
   markedLabel,
   whenShown,
   onEdit,
+  api,
 }: {
+  /** For `x`, `t`, `p` and `d`; without it those keys do nothing. */
+  api?: ApiClient | undefined;
   groups: readonly ListGroup[];
   /** The id of the list's title. */
   labelledBy: string;
@@ -77,8 +123,9 @@ export function EntryList({
   /** `e` on an entry. */
   onEdit: (entry: ListEntry) => void;
 }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const listRef = useRef<HTMLUListElement>(null);
+  const choices = useChoices(api);
 
   const { rows, entries } = useMemo(() => {
     const rows: Row[] = [];
@@ -110,6 +157,10 @@ export function EntryList({
   const active = activeIndex >= 0 ? entries[activeIndex] : undefined;
 
   const [expandedPath, setExpandedPath] = useState<string>();
+  /** The box `x`, `t`, `p` or `d` opened under an entry; one at a time. */
+  const [panel, setPanel] = useState<{ path: string; kind: PanelKind }>();
+  /** Why the entry can't take the action just asked for; it goes when another key acts. */
+  const [notice, setNotice] = useState<{ path: string; text: string }>();
   const [focusInside, setFocusInside] = useState(false);
   // Focus waits here until the row it goes to is in the page.
   const pendingFocus = useRef<string>(undefined);
@@ -182,6 +233,8 @@ export function EntryList({
   /** `j`/`k`: from outside the list, focus goes to the entry the keys act on. */
   const move = (step: 1 | -1) => {
     if (entries.length === 0) return;
+    setPanel(undefined);
+    setNotice(undefined);
     const inside = listRef.current?.contains(document.activeElement) ?? false;
     const from = Math.max(activeIndex, 0);
     focusEntry(inside ? Math.min(Math.max(from + step, 0), entries.length - 1) : from);
@@ -190,22 +243,48 @@ export function EntryList({
   const any = entries.length > 0;
   useShortcut("list.next", () => move(1), any);
   useShortcut("list.previous", () => move(-1), any);
+  // While a box is open under an entry, it takes Enter and Esc; the list's keys wait.
+  const keys = any && focusInside && panel === undefined;
   useShortcut(
     "list.open",
     () => {
       if (active === undefined) return;
       setExpandedPath((open) => (open === active.path ? undefined : active.path));
     },
-    any && focusInside,
+    keys,
   );
   useShortcut(
     "list.edit",
     () => {
       if (active !== undefined) onEdit(active);
     },
-    any && focusInside,
+    keys,
   );
-  useShortcut("dialog.close", () => setExpandedPath(undefined), focusInside && !!expandedPath);
+  useShortcut("dialog.close", () => setExpandedPath(undefined), keys && !!expandedPath);
+
+  /** Opens a box under the active entry, or says why this entry can't take the action. */
+  const act = (kind: PanelKind) => {
+    if (active === undefined) return;
+    setNotice(undefined);
+    if (kind === "resolve" && !active.open) {
+      setNotice({ path: active.path, text: t("list.resolve.notOpen") });
+    } else if (kind === "type" && isSystemType(active.type)) {
+      setNotice({ path: active.path, text: t("list.changeType.system") });
+    } else {
+      setPanel({ path: active.path, kind });
+    }
+  };
+  const canAct = keys && api !== undefined && choices !== undefined;
+  useShortcut("list.resolve", () => act("resolve"), canAct);
+  useShortcut("list.changeType", () => act("type"), canAct);
+  useShortcut("list.changeProject", () => act("project"), canAct);
+  useShortcut("list.changeDate", () => act("date"), canAct);
+
+  /** Closes the box; focus goes back to its entry, wherever the list now shows it. */
+  const closePanel = () => {
+    if (panel !== undefined) pendingFocus.current = panel.path;
+    setPanel(undefined);
+  };
 
   const label = (entry: ListEntry) =>
     i18n.language === "ar" ? entry.typeLabel.labelAr : entry.typeLabel.label;
@@ -257,6 +336,7 @@ export function EntryList({
             className="entry-list-row entry-row"
             data-active={isActive ? "true" : undefined}
             data-expanded={expanded ? "true" : undefined}
+            data-open={entry.open ? "true" : undefined}
             aria-current={marked ? "true" : undefined}
             style={style}
             onFocus={() => setActivePath(entry.path)}
@@ -275,6 +355,20 @@ export function EntryList({
               ) : null}
             </div>
             {expanded ? <EntryDetails entry={entry} typeLabel={label(entry)} /> : null}
+            {notice?.path === entry.path && isActive ? (
+              <p className="entry-notice" role="status">
+                {notice.text}
+              </p>
+            ) : null}
+            {panel?.path === entry.path && api !== undefined && choices !== undefined ? (
+              <EntryPanel
+                kind={panel.kind}
+                entry={entry}
+                api={api}
+                choices={choices}
+                close={closePanel}
+              />
+            ) : null}
           </li>
         );
       })}

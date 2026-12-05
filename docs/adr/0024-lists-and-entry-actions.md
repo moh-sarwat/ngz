@@ -61,3 +61,37 @@ through lists (M1.8a), changing entries (M1.8b), and trash and undo (M1.8c).
 - `entry.read` is added to the bridge.
 - The `Esc` action (`dialog.close`) also folds an open entry, and its label says so.
 - Undo needs a way to put a file back from `.trash/`. M1.8c adds it to `core`.
+
+## Addendum: changing entries (M1.8b)
+
+Mohamed answered three questions at the start of M1.8b (2026-12-05). The answers and the
+smaller choices made with them:
+
+1. **`t` and `p` open a small list under the entry** (Mohamed). `t` lists the types in
+   types.yaml's order with the current one chosen. A type's letter picks it at once, by
+   physical key, so it works on an Arabic layout. The arrows and `Enter` pick too. `p` lists
+   "No project (Inbox)" first, then the projects not archived, by name. Typing filters by
+   name or slug, ignoring case and diacritics. Every letter pressed in `t`'s list stays in it,
+   so `j` or `e` there neither move the list nor edit.
+2. **`d` takes typed words and shows the date it read** (Mohamed). The words are those `^`
+   reads (past) or `due:` reads (future), English and Arabic, through a new `entry.readDate`
+   call on each keystroke. The date shows in words in the app's language. On a type with a
+   due date, `Enter` on an empty box removes the due date. On other types, a date with no
+   time keeps the entry's clock time.
+3. **Changing the type keeps owner and due** (Mohamed). When the new type has no use for
+   them, Problems lists the entry (`FIELD_NOT_ALLOWED`, as core already checks). Changing
+   back loses nothing.
+4. **Enter saves and Esc cancels, through the registry.** Boxes with a text field use the
+   capture input's `entry.save` and `input.leave` keys, and `t`'s list uses `list.open` and
+   `dialog.close`. A remap of those keys applies here too. The arrows move only inside a box.
+5. **A change writes one field and sets `edited`.** `parse` is left alone: reviewing guessed
+   fields comes with the review queue (M3). A value that is already there writes nothing.
+   System types (`status`, `resolution`) are not offered and cannot be changed. The file name
+   never changes.
+6. **`x` and `t` explain a refusal under the entry.** `x` on an entry that is not an open
+   loop, or `t` on a system type, shows one line saying why and opens no box.
+7. **Colour marks open loops in lists** (SPEC "UX & keyboard"): the type label of an open
+   loop is in the accent colour. List entries now carry `open`.
+
+New bridge calls: `entry.choices`, `entry.readDate`, `entry.change`, `entry.resolve`. The
+vault format is unchanged.

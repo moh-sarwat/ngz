@@ -81,3 +81,47 @@ describe("entry.read", () => {
     expect(input.safeParse({ path: "entries/2026/12/x.md", hash: "a" }).success).toBe(false);
   });
 });
+
+describe("entry.change", () => {
+  const input = apiCalls["entry.change"].input;
+  const path = "entries/2026/12/x.md";
+
+  it("takes one field: a type, a project or null, a due date or null, or when it happened", () => {
+    for (const change of [
+      { field: "type", type: "action" },
+      { field: "project", project: "atlas" },
+      { field: "project", project: null },
+      { field: "due", due: "2026-12-10" },
+      { field: "due", due: null },
+      { field: "occurred", when: { date: "2026-12-01" } },
+      { field: "occurred", when: { date: "2026-12-01", time: "15:30" } },
+    ]) {
+      expect(input.safeParse({ path, change }).success).toBe(true);
+    }
+  });
+
+  it.each([
+    { field: "type", type: "Not A Key" },
+    { field: "project", project: "Has Spaces" },
+    { field: "due", due: "fri" },
+    { field: "occurred", when: { date: "2026-12-01", time: "25:00" } },
+    { field: "owner", owner: "sara" },
+    { field: "type", type: "note", project: "atlas" },
+  ])("refuses %o", (change) => {
+    expect(input.safeParse({ path, change }).success).toBe(false);
+  });
+
+  it("refuses a path outside entries/", () => {
+    const change = { field: "type", type: "note" };
+    expect(input.safeParse({ path: "projects/atlas.md", change }).success).toBe(false);
+  });
+});
+
+describe("entry.resolve", () => {
+  const input = apiCalls["entry.resolve"].input;
+
+  it("needs text besides spaces", () => {
+    expect(input.safeParse({ path: "entries/2026/12/x.md", text: "done" }).success).toBe(true);
+    expect(input.safeParse({ path: "entries/2026/12/x.md", text: "  " }).success).toBe(false);
+  });
+});

@@ -12,7 +12,9 @@ import {
   type EntrySource,
   NgzError,
   type Problem,
+  type ProjectFrontmatter,
   resolveVaultConfig,
+  type TypeDef,
 } from "@ngz/contracts";
 import {
   addPeople,
@@ -23,7 +25,7 @@ import {
   readVaultConfig,
 } from "@ngz/core";
 import { ulid } from "ulid";
-import { occurredTimestamp } from "./dates.js";
+import { type DateLocale, occurredTimestamp } from "./dates.js";
 import { createParser, type ParseResult } from "./pipeline.js";
 
 /** The type saved when nothing typed or found gives one, with the AI off (ADR-0013). */
@@ -45,6 +47,12 @@ export interface CaptureVault {
   readonly warnings: readonly CaptureWarning[];
   /** Shortcut remaps from ngz.yaml (`{action-id: keys}`), for the app's shortcut registry. */
   readonly shortcuts: Readonly<Record<string, string>>;
+  /** types.yaml as read, in its order; for `t`, `x` and `d` in lists (ADR-0024). */
+  readonly types: readonly TypeDef[];
+  /** Every project file's frontmatter, archived ones included. */
+  readonly projects: readonly ProjectFrontmatter[];
+  /** ngz.yaml's date order and week start, for reading dates outside a line (`d`). */
+  readonly dateLocale: DateLocale;
 }
 
 /**
@@ -81,6 +89,9 @@ export async function loadCaptureVault(vault: string): Promise<CaptureVault> {
     ),
     warnings: people.ok ? [] : [{ code: "PEOPLE_UNREADABLE", problem: people.problem }],
     shortcuts: settings.shortcuts,
+    types: types.file.data,
+    projects: projectData,
+    dateLocale: settings.locale,
   };
 }
 
@@ -200,7 +211,7 @@ const NAME_TRIES = 10;
  * once) would name the same file. Then the id is made again a millisecond later; nothing
  * else changes, and an existing file is never replaced.
  */
-async function createNamed(
+export async function createNamed(
   vault: string,
   entry: EntryFrontmatter,
   body: string,
