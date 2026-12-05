@@ -149,6 +149,33 @@ describe("entry list", () => {
     expect(focused()).toBe("entries/2026/12/e2.md");
   });
 
+  it("shows an entry in two groups as two rows, each moved to and opened on its own", async () => {
+    // As on the project screen: a decision is under "Last decisions" and in the timeline.
+    show([group("decisions", [entry(1)]), group("day", [entry(2), entry(1)])]);
+    const row = () => document.activeElement?.getAttribute("data-row");
+    await press("j");
+    expect(row()).toBe("decisions\nentries/2026/12/e1.md");
+    await press("j");
+    await press("j");
+    expect(row()).toBe("day\nentries/2026/12/e1.md");
+    await press("enter");
+    const open = [...rows()].filter((r) => r.getAttribute("data-expanded") === "true");
+    expect(open.map((r) => r.getAttribute("data-row"))).toEqual(["day\nentries/2026/12/e1.md"]);
+    await press("k");
+    expect(row()).toBe("day\nentries/2026/12/e2.md");
+  });
+
+  it("keeps focus on an entry whose group changed, as after p moves it", async () => {
+    const { rerender } = show([group("atlas", [entry(1), entry(2)]), group("harbor", [entry(3)])]);
+    await press("j");
+    await press("j");
+    expect(focused()).toBe("entries/2026/12/e2.md");
+    rerender([group("atlas", [entry(1)]), group("harbor", [entry(2), entry(3)])]);
+    await act(async () => {});
+    await press("j");
+    expect(focused()).toBe("entries/2026/12/e3.md");
+  });
+
   it("only the entry the keys act on can be reached with Tab", async () => {
     show([group("atlas", [entry(1), entry(2)])]);
     const tabbable = () => [...rows()].filter((r) => r.getAttribute("tabindex") === "0");

@@ -257,6 +257,36 @@ describe("inbox", () => {
   });
 });
 
+describe("when each project was last logged", () => {
+  it("is the newest created per project, whatever happened when", async () => {
+    expect(Object.fromEntries(index.lastLogged())).toEqual({
+      atlas: "2026-12-02T16:00:03+03:00",
+      harbor: "2026-12-02T17:10:20+03:00",
+    });
+    // Logged later about an earlier day: it counts by when it was logged.
+    await add(1, {
+      project: "atlas",
+      occurred: "2026-01-01T09:00:00Z",
+      created: "2026-12-20T09:00:00Z",
+    });
+    // Happened later but logged earlier: it does not.
+    await add(2, {
+      project: "harbor",
+      occurred: "2030-01-01T09:00:00Z",
+      created: "2026-11-01T09:00:00Z",
+    });
+    expect(index.lastLogged().get("atlas")).toBe("2026-12-20T09:00:00Z");
+    expect(index.lastLogged().get("harbor")).toBe("2026-12-02T17:10:20+03:00");
+  });
+
+  it("compares moments, not text, across UTC offsets", async () => {
+    // 15:00 in UTC+3 is 12:00Z: earlier than 13:00Z although it sorts later as text.
+    await add(1, { project: "harbor", created: "2026-12-20T15:00:00+03:00" });
+    await add(2, { project: "harbor", created: "2026-12-20T13:00:00Z" });
+    expect(index.lastLogged().get("harbor")).toBe("2026-12-20T13:00:00Z");
+  });
+});
+
 describe("a day's entries", () => {
   // 2026-12-20 in UTC+3: from 2026-12-19T21:00Z up to 2026-12-20T21:00Z.
   const day = {

@@ -1,5 +1,5 @@
 // The one list of entries every screen uses (docs/SPEC.md "UX & keyboard", ADR-0024): today's
-// entries now, a project's and the timeline later. Entries are grouped under headings; only
+// entries and the project screen (ADR-0025 §5). Entries are grouped under headings; only
 // the rows near the screen are in the page, so a list of thousands stays fast.
 //
 // Keys come from the shortcut registry: `j`/`k` move (and bring focus into the list from
@@ -41,7 +41,33 @@ export interface ListGroup {
 
 type Row =
   | { readonly kind: "heading"; readonly group: ListGroup }
-  | { readonly kind: "entry"; readonly entry: ListEntry };
+  | {
+      readonly kind: "entry";
+      readonly entry: ListEntry;
+      readonly key: string;
+      readonly group: string;
+    };
+
+/** An entry in the list. One entry can be in two groups, so a row is known by both (ADR-0025 §5). */
+interface Item {
+  readonly entry: ListEntry;
+  readonly key: string;
+}
+
+/** A group key and a path; a path never holds a line break, so two keys never meet. */
+const rowKey = (group: ListGroup, entry: ListEntry) => `${group.key}\n${entry.path}`;
+
+/**
+ * Where the row with `key` is now. A row whose group changed (`p` moved the entry to another
+ * project) is found by its path, in the first group that still has it; -1 when it is gone.
+ */
+function indexOfKey(items: readonly Item[], key: string | undefined): number {
+  if (key === undefined) return -1;
+  const exact = items.findIndex((i) => i.key === key);
+  if (exact >= 0) return exact;
+  const path = key.slice(key.indexOf("\n") + 1);
+  return items.findIndex((i) => i.entry.path === path);
+}
 
 /** Sizes to start from, before a row is measured; on a 4 px grid. */
 const HEADING_SIZE = 32;
@@ -121,8 +147,8 @@ export function EntryList({
   markedPath?: string | undefined;
   /** Read out after the marked entry. */
   markedLabel?: string | undefined;
-  /** The time a row shows. */
-  whenShown: (entry: ListEntry) => string;
+  /** The time a row shows; the key of the group it is in, as one entry can be in two. */
+  whenShown: (entry: ListEntry, group: string) => string;
   /** `e` on an entry. */
   onEdit: (entry: ListEntry) => void;
 }) {
@@ -133,12 +159,13 @@ export function EntryList({
 
   const { rows, entries } = useMemo(() => {
     const rows: Row[] = [];
-    const entries: ListEntry[] = [];
+    const entries: Item[] = [];
     for (const group of groups) {
       rows.push({ kind: "heading", group });
       for (const entry of group.entries) {
-        rows.push({ kind: "entry", entry });
-        entries.push(entry);
+        const key = rowKey(group, entry);
+        rows.push({ kind: "entry", entry, key, group: group.key });
+        entries.push({ entry, key });
       }
     }
     return { rows, entries };
@@ -146,25 +173,26 @@ export function EntryList({
   const rowOf = useMemo(() => {
     const map = new Map<string, number>();
     rows.forEach((row, i) => {
-      if (row.kind === "entry") map.set(row.entry.path, i);
+      if (row.kind === "entry") map.set(row.key, i);
     });
     return map;
   }, [rows]);
 
-  // The entry the keys act on, by path so it survives a reload. If it went away, the one
-  // now at its place in the list takes over.
-  const [activePath, setActivePath] = useState<string>();
+  // The row the keys act on, by group and path so it survives a reload. If it went away,
+  // the one now at its place in the list takes over.
+  const [activeKey, setActiveKey] = useState<string>();
   const lastIndex = useRef(0);
-  let activeIndex = entries.findIndex((e) => e.path === activePath);
+  let activeIndex = indexOfKey(entries, activeKey);
   if (activeIndex < 0) activeIndex = Math.min(lastIndex.current, entries.length - 1);
   if (activeIndex >= 0) lastIndex.current = activeIndex;
-  const active = activeIndex >= 0 ? entries[activeIndex] : undefined;
+  const activeItem = activeIndex >= 0 ? entries[activeIndex] : undefined;
+  const active = activeItem?.entry;
 
-  const [expandedPath, setExpandedPath] = useState<string>();
-  /** The box `x`, `t`, `p` or `d` opened under an entry; one at a time. */
-  const [panel, setPanel] = useState<{ path: string; kind: PanelKind }>();
+  const [expandedKey, setExpandedKey] = useState<string>();
+  /** The box `x`, `t`, `p` or `d` opened under a row; one at a time. */
+  const [panel, setPanel] = useState<{ key: string; kind: PanelKind }>();
   /** Why the entry can't take the action just asked for; it goes when another key acts. */
-  const [notice, setNotice] = useState<{ path: string; text: string }>();
+  const [notice, setNotice] = useState<{ key: string; text: string }>();
   const [focusInside, setFocusInside] = useState(false);
   // Focus waits here until the row it goes to is in the page.
   const pendingFocus = useRef<string>(undefined);
@@ -176,7 +204,7 @@ export function EntryList({
     getItemKey: (i) => {
       const row = rows[i];
       if (row === undefined) return i;
-      return row.kind === "heading" ? `group:${row.group.key}` : row.entry.path;
+      return row.kind === "heading" ? `group:${row.group.key}` : row.key;
     },
     // A row with no size yet (or a test page without layout) counts as its estimate.
     measureElement: (el) => {
@@ -191,8 +219,8 @@ export function EntryList({
   });
 
   const rowElement = useCallback(
-    (path: string) =>
-      listRef.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`) ?? null,
+    (key: string) =>
+      listRef.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(key)}"]`) ?? null,
     [],
   );
 
@@ -204,13 +232,14 @@ export function EntryList({
     const list = listRef.current;
     const lost = focusWasInside.current && !list?.contains(document.activeElement);
     if (lost && (document.activeElement === null || document.activeElement === document.body)) {
-      if (active !== undefined && pendingFocus.current === undefined) {
-        pendingFocus.current = active.path;
+      if (activeItem !== undefined && pendingFocus.current === undefined) {
+        pendingFocus.current = activeItem.key;
       }
     }
-    const path = pendingFocus.current;
-    if (path !== undefined) {
-      const el = rowElement(path);
+    const pending = pendingFocus.current;
+    if (pending !== undefined) {
+      const found = entries[indexOfKey(entries, pending)];
+      const el = found === undefined ? null : rowElement(found.key);
       if (el !== null) {
         pendingFocus.current = undefined;
         el.focus();
@@ -220,17 +249,17 @@ export function EntryList({
   });
 
   const focusEntry = (index: number) => {
-    const entry = entries[index];
-    if (entry === undefined) return;
-    setActivePath(entry.path);
+    const item = entries[index];
+    if (item === undefined) return;
+    setActiveKey(item.key);
     lastIndex.current = index;
-    const el = rowElement(entry.path);
+    const el = rowElement(item.key);
     if (el !== null) {
       el.focus();
       return;
     }
-    pendingFocus.current = entry.path;
-    const row = rowOf.get(entry.path);
+    pendingFocus.current = item.key;
+    const row = rowOf.get(item.key);
     if (row !== undefined) virtualizer.scrollToIndex(row, { align: "auto" });
   };
 
@@ -252,8 +281,9 @@ export function EntryList({
   useShortcut(
     "list.open",
     () => {
-      if (active === undefined) return;
-      setExpandedPath((open) => (open === active.path ? undefined : active.path));
+      if (activeItem === undefined) return;
+      const { key } = activeItem;
+      setExpandedKey((open) => (open === key ? undefined : key));
     },
     keys,
   );
@@ -264,18 +294,19 @@ export function EntryList({
     },
     keys,
   );
-  useShortcut("dialog.close", () => setExpandedPath(undefined), keys && !!expandedPath);
+  useShortcut("dialog.close", () => setExpandedKey(undefined), keys && !!expandedKey);
 
   /** Opens a box under the active entry, or says why this entry can't take the action. */
   const act = (kind: PanelKind) => {
-    if (active === undefined) return;
+    if (active === undefined || activeItem === undefined) return;
+    const { key } = activeItem;
     setNotice(undefined);
     if (kind === "resolve" && !active.open) {
-      setNotice({ path: active.path, text: t("list.resolve.notOpen") });
+      setNotice({ key, text: t("list.resolve.notOpen") });
     } else if (kind === "type" && isSystemType(active.type)) {
-      setNotice({ path: active.path, text: t("list.changeType.system") });
+      setNotice({ key, text: t("list.changeType.system") });
     } else {
-      setPanel({ path: active.path, kind });
+      setPanel({ key, kind });
     }
   };
   const canAct = keys && api !== undefined && choices !== undefined;
@@ -286,19 +317,20 @@ export function EntryList({
 
   /** `Del`: to the trash. The list reloads without it, and focus goes to the entry in its place. */
   const trash = () => {
-    if (active === undefined || api === undefined) return;
-    const { path } = active;
+    if (activeItem === undefined || api === undefined) return;
+    const { key, entry } = activeItem;
+    const { path } = entry;
     setNotice(undefined);
     api.call("entry.trash", { path }).then(
       () => trashedToast?.(),
-      (error: unknown) => setNotice({ path, text: t(`errors.${errorKey(error)}`) }),
+      (error: unknown) => setNotice({ key, text: t(`errors.${errorKey(error)}`) }),
     );
   };
   useShortcut("list.trash", trash, keys && api !== undefined);
 
   /** Closes the box; focus goes back to its entry, wherever the list now shows it. */
   const closePanel = () => {
-    if (panel !== undefined) pendingFocus.current = panel.path;
+    if (panel !== undefined) pendingFocus.current = panel.key;
     setPanel(undefined);
   };
 
@@ -336,9 +368,9 @@ export function EntryList({
             </li>
           );
         }
-        const { entry } = row;
-        const isActive = entry.path === active?.path;
-        const expanded = entry.path === expandedPath;
+        const { entry, key } = row;
+        const isActive = key === activeItem?.key;
+        const expanded = key === expandedKey;
         const marked = entry.path === markedPath;
         return (
           // A click focuses the row, which makes it the one the keys act on.
@@ -348,6 +380,7 @@ export function EntryList({
             data-index={item.index}
             data-kind="entry"
             data-path={entry.path}
+            data-row={key}
             tabIndex={isActive ? 0 : -1}
             className="entry-list-row entry-row"
             data-active={isActive ? "true" : undefined}
@@ -355,7 +388,7 @@ export function EntryList({
             data-open={entry.open ? "true" : undefined}
             aria-current={marked ? "true" : undefined}
             style={style}
-            onFocus={() => setActivePath(entry.path)}
+            onFocus={() => setActiveKey(key)}
           >
             <div className="entry-row-line">
               <span className="entry-row-type">{label(entry)}</span>
@@ -364,19 +397,19 @@ export function EntryList({
                 {expanded ? null : firstLine(entry.body)}
               </span>
               <time className="entry-row-time" dir="ltr" dateTime={entry.occurred}>
-                {whenShown(entry)}
+                {whenShown(entry, row.group)}
               </time>
               {marked && markedLabel !== undefined ? (
                 <span className="visually-hidden">{markedLabel}</span>
               ) : null}
             </div>
             {expanded ? <EntryDetails entry={entry} typeLabel={label(entry)} /> : null}
-            {notice?.path === entry.path && isActive ? (
+            {notice?.key === key && isActive ? (
               <p className="entry-notice" role="status">
                 {notice.text}
               </p>
             ) : null}
-            {panel?.path === entry.path && api !== undefined && choices !== undefined ? (
+            {panel?.key === key && api !== undefined && choices !== undefined ? (
               <EntryPanel
                 kind={panel.kind}
                 entry={entry}

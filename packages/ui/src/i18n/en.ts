@@ -158,6 +158,51 @@ export const en = {
       undo: "Undo",
     },
   },
+  /** The bar at the top that goes between screens; each button shows its keys. */
+  nav: {
+    label: "Screens",
+    capture: "Capture",
+    /** Opens the project picker. */
+    projects: "Projects",
+  },
+  /** The project screen and the `g p` picker (ADR-0025). */
+  project: {
+    picker: {
+      title: "Go to a project",
+      placeholder: "Type a name, short name or alias",
+      none: "No project matches.",
+      empty: "No projects yet. Type # and a name in a new entry to make one.",
+      open: "Open",
+      close: "Close",
+    },
+    /** A project's status, from its latest status entry. */
+    status: {
+      "on-track": "On track",
+      "at-risk": "At risk",
+      blocked: "Blocked",
+      paused: "Paused",
+      done: "Done",
+      unset: "No status yet",
+    },
+    archived: "Archived",
+    /** After the status; the date it was set in words. */
+    statusSet: "Set {{date}}",
+    /** Read out before the counts, like "Blocker 2 · Risk 1". */
+    loops: "Open loops",
+    noLoops: "No open loops.",
+    nextActions: "Next actions",
+    decisions: "Last decisions",
+    /** A next action's due date, `YYYY-MM-DD`. */
+    due: "Due {{date}}",
+    overdue: "Overdue, {{date}}",
+    noDue: "No due date",
+    /** Read out before the list of next actions, decisions and days. */
+    list: "Status card and timeline",
+    empty: "Nothing logged in this project yet.",
+    gone: "This project isn't in the vault any more. It may have been renamed or moved outside NGZ.",
+    /** Before the keys that open the picker. */
+    pickAnother: "Pick another with",
+  },
   /** What Ctrl/Cmd+Z took back, or why it couldn't (ADR-0024 §5). */
   undo: {
     trash: "Put back from the trash.",

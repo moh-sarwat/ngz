@@ -19,6 +19,7 @@ import { ErrorLine, errorCode } from "../error-line.js";
 import { formatLocale } from "../i18n/i18n.js";
 import { ActionKeys } from "../shortcuts/cheat-sheet.js";
 import { useShortcut } from "../shortcuts/shortcuts.js";
+import { fold } from "../text-fold.js";
 import type { ListEntry } from "./entry-list.js";
 
 export type PanelKind = "resolve" | "type" | "project" | "date";
@@ -130,7 +131,7 @@ function ResolvePanel({ entry, api, close }: PanelProps) {
 }
 
 /** Up and Down move through `count` options, wrapping round; anything else is left alone. */
-function arrowStep(key: string): 1 | -1 | undefined {
+export function arrowStep(key: string): 1 | -1 | undefined {
   if (key === "ArrowDown") return 1;
   if (key === "ArrowUp") return -1;
   return undefined;
@@ -210,11 +211,6 @@ function TypePanel({ entry, api, choices, close }: PanelProps) {
       </div>
     </Shell>
   );
-}
-
-/** Letters folded for matching: case and marks (accents, Arabic diacritics) ignored. */
-function fold(text: string): string {
-  return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
 /** `p`: "No project (Inbox)" first, then the open projects, filtered by name or slug. */

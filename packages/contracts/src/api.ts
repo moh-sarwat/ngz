@@ -20,6 +20,7 @@ import { EntryFrontmatter } from "./entry.js";
 import { NgzErrorCode } from "./errors.js";
 import { Handle, Slug } from "./primitives.js";
 import { ProjectFrontmatter } from "./project.js";
+import { ProjectListItem, ProjectView } from "./project-view.js";
 import { VaultCreateResult, VaultOpenResult, VaultStatus } from "./vault-status.js";
 
 /** The title of the system folder dialog, translated by the UI. */
@@ -102,6 +103,22 @@ export const apiCalls = {
       path: z.string().min(1),
       project: ProjectFrontmatter,
     }),
+  },
+  /**
+   * The projects `g p` offers (ADR-0025 §1): those not archived, the one with the newest
+   * logged entry first, then those with no entries by name.
+   */
+  "project.list": {
+    input: z.strictObject({}),
+    output: z.strictObject({ projects: z.array(ProjectListItem) }),
+  },
+  /**
+   * One project's status card and timeline (ADR-0025 §2). `VAULT_FILE_NOT_FOUND` when the
+   * vault has no such project file.
+   */
+  "project.view": {
+    input: z.strictObject({ slug: Slug }),
+    output: ProjectView,
   },
   /**
    * Saves one typed line as an entry, as `ngz add` does: tokens and rules, no AI. The entry

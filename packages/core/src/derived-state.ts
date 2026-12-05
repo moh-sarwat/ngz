@@ -121,6 +121,21 @@ export function queryNewestEntry(db: Database.Database): EntrySummary | undefine
   return row === undefined ? undefined : toSummary(row);
 }
 
+/**
+ * When each project's newest entry was logged (`created`), by slug; for the `g p` picker's
+ * order (ADR-0025 §1). A project with no entries is not in the map.
+ */
+export function queryLastLogged(db: Database.Database): Map<string, string> {
+  // SQLite takes the other columns of a MAX() aggregate from the row that has the maximum.
+  const rows = db
+    .prepare<[], { project: string; created: string }>(
+      `SELECT e.project, e.created, MAX(e.created_ms) FROM entries e
+       WHERE e.project IS NOT NULL GROUP BY e.project`,
+    )
+    .all();
+  return new Map(rows.map((r) => [r.project, r.created]));
+}
+
 /** Entries with no `project`, newest first. */
 export function queryInbox(db: Database.Database): EntrySummary[] {
   return db

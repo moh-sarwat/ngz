@@ -33,6 +33,7 @@ import {
   queryDayEntries,
   queryEntries,
   queryInbox,
+  queryLastLogged,
   queryNewestEntry,
   queryOpenLoops,
   queryProjectStates,
@@ -377,6 +378,11 @@ export class VaultIndex {
   /** Every project file, by path, with its status from its latest `status` entry. */
   projectStates(): ProjectState[] {
     return queryProjectStates(this.db);
+  }
+
+  /** When each project's newest entry was logged, by slug. */
+  lastLogged(): Map<string, string> {
+    return queryLastLogged(this.db);
   }
 
   /** Entries with no project, newest first. */
