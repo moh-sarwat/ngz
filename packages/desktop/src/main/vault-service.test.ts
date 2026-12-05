@@ -63,7 +63,9 @@ afterEach(async () => {
   await rm(vault, { recursive: true, force: true });
 });
 
-describe("VaultService", () => {
+// Tests here wait on the file watcher, up to 5 s each time (waitFor). A slow macOS runner can
+// need several such waits in one test, so the test gets more than their sum.
+describe("VaultService", { timeout: 20_000 }, () => {
   it("builds the index on open when there is none", async () => {
     await open();
     expect(search("provider").length).toBeGreaterThan(0);
