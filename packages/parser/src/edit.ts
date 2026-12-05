@@ -85,6 +85,8 @@ export interface Edited {
   readonly entry: EntryFrontmatter;
   /** False when the text gave back the entry as it was, so the file was left alone. */
   readonly changed: boolean;
+  /** The hash of the file as it is now, for undo. */
+  readonly hash: string | null;
   readonly hints: CaptureHint[];
   readonly peopleAdded: string[];
   readonly warnings: CaptureWarning[];
@@ -151,6 +153,7 @@ export async function editEntry(
       path: old.path,
       entry: old.data,
       changed: false,
+      hash: old.hash,
       hints: captureHints(result, vault.dueTypes),
       peopleAdded: [],
       warnings: [],
@@ -182,6 +185,7 @@ export async function editEntry(
     path: saved.path,
     entry: saved.data,
     changed: true,
+    hash: saved.hash,
     hints: captureHints(result, vault.dueTypes),
     peopleAdded,
     warnings,

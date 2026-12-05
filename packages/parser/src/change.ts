@@ -18,6 +18,8 @@ export interface Changed {
   readonly entry: EntryFrontmatter;
   /** False when the field already had the value, so the file was left alone. */
   readonly changed: boolean;
+  /** The hash of the file as it is now, for undo. */
+  readonly hash: string | null;
 }
 
 function isSystemType(type: string): boolean {
@@ -100,26 +102,31 @@ function fieldFor(
  * Changes one field of the entry at `path`. Throws `VAULT_FILE_NOT_FOUND` if it is gone,
  * `VAULT_FILE_INVALID` if it does not parse and `VAULT_DATA_INVALID` if the vault does not
  * allow the value. Owner and due stay when the new type has no use for them (ADR-0024
- * addendum): Problems shows them, and changing back loses nothing.
+ * addendum): Problems shows them, and changing back loses nothing. With `expected`, throws
+ * `VAULT_FILE_CHANGED` unless the file still has that hash (undo copied it first).
  */
 export async function changeEntry(
   vault: CaptureVault,
   path: string,
   change: EntryChange,
   now: Date = new Date(),
+  expected?: string,
 ): Promise<Changed> {
   const old = await readOrThrow(vault.vault, path);
+  if (expected !== undefined && old.hash !== expected) {
+    throw new NgzError("VAULT_FILE_CHANGED", `${old.path} changed on disk since it was read`);
+  }
   const set = fieldFor(vault, old.data, change, now);
   const [key, value] = Object.entries(set)[0] as [keyof EntryFrontmatter, unknown];
   if ((value ?? undefined) === old.data[key]) {
-    return { path: old.path, entry: old.data, changed: false };
+    return { path: old.path, entry: old.data, changed: false, hash: old.hash };
   }
   const saved = await updateEntry(
     vault.vault,
     { path: old.path, hash: old.hash },
     { set: { ...set, edited: occurredTimestamp({ date: localDate(now) }, now) } },
   );
-  return { path: saved.path, entry: saved.data, changed: true };
+  return { path: saved.path, entry: saved.data, changed: true, hash: saved.hash };
 }
 
 /**
@@ -134,7 +141,7 @@ export async function resolveEntry(
   text: string,
   isOpen: (id: string) => boolean,
   now: Date = new Date(),
-): Promise<{ path: string; entry: EntryFrontmatter }> {
+): Promise<{ path: string; entry: EntryFrontmatter; hash: string | null }> {
   const body = text.trim();
   if (body === "") throw invalid("there is no text to save");
   const loop = (await readOrThrow(vault.vault, path)).data;
@@ -153,7 +160,7 @@ export async function resolveEntry(
     parse: { by: "user", reviewed: true },
   };
   const saved = await createNamed(vault.vault, entry, `${body}\n`, now.getTime());
-  return { path: saved.path, entry: saved.data };
+  return { path: saved.path, entry: saved.data, hash: saved.hash };
 }
 
 function localDate(now: Date): string {

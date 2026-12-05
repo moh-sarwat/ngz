@@ -6,7 +6,8 @@
 /**
  * Where an action works.
  * - `global`: from any app, through the operating system (quick capture).
- * - `app`: anywhere in the app. Keys with Ctrl, Alt, Cmd or Mod also work while typing.
+ * - `app`: anywhere in the app. Keys with Ctrl, Alt, Cmd or Mod also work while typing,
+ *   except `undo`: a text box keeps `Ctrl/Cmd+Z` for undoing what was typed.
  * - `input`: while typing in the capture input.
  * - `list`, `project`, `review`: while navigating that kind of screen.
  * - `setup`: on the first-run screens. As with `app`, keys with Ctrl, Alt, Cmd or Mod also
@@ -232,12 +233,20 @@ function hasCommandModifier(sequence: KeySequence): boolean {
 }
 
 /**
+ * App-wide actions whose keys a text box keeps for itself: there `Ctrl/Cmd+Z` undoes typing,
+ * and NGZ's undo works only outside text boxes (ADR-0024 addendum, M1.8c).
+ */
+const LEFT_TO_TEXT_BOXES: ReadonlySet<string> = new Set(["undo"]);
+
+/**
  * Whether keys for an action that works in `where` are live while typing in an input, and
- * while navigating. App-wide keys with Ctrl, Alt, Cmd or Mod also work while typing.
+ * while navigating. App-wide keys with Ctrl, Alt, Cmd or Mod also work while typing, except
+ * the keys of an action a text box keeps for itself (`undo`).
  */
 export function shortcutModes(
   where: ShortcutWhere,
   sequence: KeySequence,
+  id?: string,
 ): { typing: boolean; navigating: boolean } {
   switch (where) {
     case "global":
@@ -245,8 +254,10 @@ export function shortcutModes(
     case "input":
       return { typing: true, navigating: false };
     case "app":
-    case "setup":
-      return { typing: hasCommandModifier(sequence), navigating: true };
+    case "setup": {
+      const kept = id !== undefined && LEFT_TO_TEXT_BOXES.has(id);
+      return { typing: hasCommandModifier(sequence) && !kept, navigating: true };
+    }
     default:
       return { typing: false, navigating: true };
   }
@@ -254,14 +265,14 @@ export function shortcutModes(
 
 /** Two actions clash when their keys overlap and both can be live at once. */
 function clash(
-  a: { where: ShortcutWhere; sequence: KeySequence },
-  b: { where: ShortcutWhere; sequence: KeySequence },
+  a: { id: string; where: ShortcutWhere; sequence: KeySequence },
+  b: { id: string; where: ShortcutWhere; sequence: KeySequence },
 ): boolean {
   if (a.where === "global" || b.where === "global") {
     return a.where === b.where && overlaps(a.sequence, b.sequence);
   }
-  const ma = shortcutModes(a.where, a.sequence);
-  const mb = shortcutModes(b.where, b.sequence);
+  const ma = shortcutModes(a.where, a.sequence, a.id);
+  const mb = shortcutModes(b.where, b.sequence, b.id);
   const together = (ma.typing && mb.typing) || (ma.navigating && mb.navigating);
   return together && overlaps(a.sequence, b.sequence);
 }

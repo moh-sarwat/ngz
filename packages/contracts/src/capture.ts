@@ -157,3 +157,20 @@ export const EntryChange = z.discriminatedUnion("field", [
   z.strictObject({ field: z.literal("occurred"), when: ReadDate }),
 ]);
 export type EntryChange = z.infer<typeof EntryChange>;
+
+/**
+ * What `Ctrl/Cmd+Z` took back (ADR-0024 §5): a move to the trash, a `t`/`p`/`d` change, an
+ * edit saved from the capture input, or an `x`. `path` is the entry it gave back: the one put
+ * back from the trash, changed back, or opened again.
+ */
+export const UndoneAction = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("trash"), path: EntryPath }),
+  z.strictObject({
+    action: z.literal("change"),
+    field: z.enum(["type", "project", "due", "occurred"]),
+    path: EntryPath,
+  }),
+  z.strictObject({ action: z.literal("edit"), path: EntryPath }),
+  z.strictObject({ action: z.literal("resolve"), path: EntryPath }),
+]);
+export type UndoneAction = z.infer<typeof UndoneAction>;

@@ -1,10 +1,12 @@
 // Moving files to .trash/: nothing is deleted, nothing in the trash is overwritten.
+
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { moveToTrash, trashName } from "./trash.js";
+import { moveToTrash, restoreFromTrash, trashName } from "./trash.js";
 
 let vault: string;
 
@@ -22,6 +24,7 @@ async function write(rel: string, text: string): Promise<void> {
 }
 
 const read = (rel: string) => readFile(join(vault, rel), "utf8");
+const hashOf = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 
 async function allFiles(dir = vault): Promise<string[]> {
   const found = await readdir(dir, { recursive: true, withFileTypes: true });
@@ -141,5 +144,95 @@ describe("moveToTrash", () => {
       ),
       { numRuns: 25 },
     );
+  });
+});
+
+describe("moveToTrash with a hash", () => {
+  const entry = "entries/2026/12/2026-12-02T1420_blocker_01JE8ZK3QF.md";
+
+  it("moves the file while it still has the hash", async () => {
+    await write(entry, "blocker");
+    await moveToTrash(vault, entry, { hash: hashOf("blocker") });
+    expect(await allFiles()).toEqual([`.trash/${entry}`]);
+  });
+
+  it("leaves a file that changed since", async () => {
+    await write(entry, "changed by hand");
+    await expect(moveToTrash(vault, entry, { hash: hashOf("blocker") })).rejects.toMatchObject({
+      code: "VAULT_FILE_CHANGED",
+    });
+    expect(await allFiles()).toEqual([entry]);
+  });
+});
+
+describe("restoreFromTrash", () => {
+  const entry = "entries/2026/12/2026-12-02T1420_blocker_01JE8ZK3QF.md";
+
+  it("puts a trashed file back where it was", async () => {
+    await write(entry, "blocker");
+    const moved = await moveToTrash(vault, entry);
+    expect(await restoreFromTrash(vault, moved.to, moved.from)).toEqual({
+      from: `.trash/${entry}`,
+      to: entry,
+    });
+    expect(await allFiles()).toEqual([entry]);
+    expect(await read(entry)).toBe("blocker");
+  });
+
+  it("puts back the copy named, leaving older copies in the trash", async () => {
+    const path = "projects/atlas.md";
+    for (const text of ["first", "second"]) {
+      await write(path, text);
+      await moveToTrash(vault, path);
+    }
+    await restoreFromTrash(vault, ".trash/projects/atlas~2.md", path);
+    expect(await allFiles()).toEqual([".trash/projects/atlas.md", path]);
+    expect(await read(path)).toBe("second");
+  });
+
+  it("never replaces a file that took the old place", async () => {
+    await write(entry, "old");
+    const moved = await moveToTrash(vault, entry);
+    await write(entry, "new");
+    await expect(restoreFromTrash(vault, moved.to, moved.from)).rejects.toMatchObject({
+      code: "VAULT_FILE_EXISTS",
+    });
+    expect(await read(entry)).toBe("new");
+    expect(await read(moved.to)).toBe("old");
+  });
+
+  it("leaves a trashed file that changed since", async () => {
+    await write(entry, "old");
+    const moved = await moveToTrash(vault, entry);
+    await write(moved.to, "edited in the trash");
+    await expect(
+      restoreFromTrash(vault, moved.to, moved.from, { hash: hashOf("old") }),
+    ).rejects.toMatchObject({ code: "VAULT_FILE_CHANGED" });
+    expect(await allFiles()).toEqual([moved.to]);
+  });
+
+  it("reports a trashed file that is gone", async () => {
+    await expect(restoreFromTrash(vault, `.trash/${entry}`, entry)).rejects.toMatchObject({
+      code: "VAULT_FILE_NOT_FOUND",
+    });
+  });
+
+  it.each([
+    [entry, entry],
+    [".trash/ngz.yaml", "ngz.yaml"],
+    [`.trash/${entry}`, "types.yaml"],
+    [`.trash/${entry}`, ".trash/x.md"],
+  ])("refuses %s → %s", async (from, to) => {
+    await write(from, "keep");
+    await expect(restoreFromTrash(vault, from, to)).rejects.toMatchObject({
+      code: "VAULT_NOT_TRASHABLE",
+    });
+    expect(await read(from)).toBe("keep");
+  });
+
+  it("refuses a path outside the vault", async () => {
+    await expect(restoreFromTrash(vault, ".trash/../../x.md", entry)).rejects.toMatchObject({
+      code: "VAULT_PATH_OUTSIDE",
+    });
   });
 });

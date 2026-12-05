@@ -95,3 +95,36 @@ smaller choices made with them:
 
 New bridge calls: `entry.choices`, `entry.readDate`, `entry.change`, `entry.resolve`. The
 vault format is unchanged.
+
+## Addendum: trash and undo (M1.8c)
+
+Mohamed answered three questions at the start of M1.8c (2026-12-05). The answers and the
+smaller choices made with them:
+
+1. **In a text box, `Ctrl/Cmd+Z` undoes typing** (Mohamed). NGZ's undo works only outside
+   text boxes, as in most apps. The registry leaves the `undo` action's keys to text boxes,
+   including after a remap.
+2. **Only `Del` shows a toast with an Undo button** (Mohamed), as the spec says: the entry
+   disappears, so the way back is offered. `t`, `p`, `d` and `x` show their change in the
+   row; `Ctrl/Cmd+Z` still undoes them. Every undo shows a short toast saying what it took
+   back, or why it couldn't. A toast stays 8 seconds, longer while the pointer or focus is on it.
+3. **No limit on the history** (Mohamed): everything since the vault opened, as §5 says.
+   Entries are small files, so the copies kept are small.
+4. **The history lives in the main process**, in the open vault's service. One history
+   serves every window (quick capture comes in M1.12), and it goes when the app closes or
+   another vault opens, because the service does.
+5. **What each undo does.** A trashed entry comes back from `.trash/` to its old path. A
+   `t`/`p`/`d` change or an edit gets the file's earlier bytes back exactly. An `x` moves its
+   `resolution` entry to the trash, never deletes it (CLAUDE.md hard rule 1), so the loop is
+   open again. People added to people.yaml by an edit stay. New captures are not undone:
+   they are not list actions, and `Del` removes one.
+6. **An undo never overwrites.** It checks the file is exactly what the action left (its
+   hash). If the file changed since (`VAULT_FILE_CHANGED`), is gone (`VAULT_FILE_NOT_FOUND`)
+   or a file took its old place (`VAULT_FILE_EXISTS`), nothing is written, the toast says why,
+   and the action leaves the history, so the next undo reaches the one before it. Any other
+   failure (a file held open on Windows) keeps the action, to try again.
+7. **Putting a file back is in `core`** (`restoreFromTrash`), and never replaces a file. Undo
+   of a change uses `snapshotFile` and `writeBack`, which write the copy in one step only
+   over the bytes the change saved.
+
+New bridge calls: `entry.trash`, `entry.undo`. The vault format is unchanged.

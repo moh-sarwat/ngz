@@ -124,7 +124,7 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.7b Today and editing.** Today's entries by project under the input (logged or
         happened today); `↑` in an empty input edits the newest entry in the vault, `Enter`
         saves over the same file, `Esc` cancels (ADR-0023 addendum).
-- [ ] **M1.8 Lists and entry actions.** Long lists stay fast; `j`/`k`/`Enter`/`e`; `x`
+- [x] **M1.8 Lists and entry actions.** Long lists stay fast; `j`/`k`/`Enter`/`e`; `x`
       resolves (a `resolution` entry); `t`/`p`/`d` change type, project, date; `Del` moves to
       the trash with an undo toast; `Ctrl/Cmd+Z` undoes.
       Split into three PRs; the choices follow ADR-0024.
@@ -134,8 +134,9 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.8b Changing entries.** `x` resolves with an optional note; `t`/`p`/`d` change
         type, project and date (`d` the due date where the type has one); small lists for
         `t` and `p`, typed words for `d` (ADR-0024 addendum).
-  - [ ] **M1.8c Trash and undo.** `Del` moves to `.trash/` with an undo toast; `Ctrl/Cmd+Z`
-        undoes every list action of this session; putting a file back from `.trash/`.
+  - [x] **M1.8c Trash and undo.** `Del` moves to `.trash/` with an undo toast; `Ctrl/Cmd+Z`
+        undoes every list action of this session; putting a file back from `.trash/`
+        (ADR-0024 addendum: in a text box `Ctrl/Cmd+Z` undoes typing; no limit on the history).
 - [ ] **M1.9 Project screen (`g p`).** Picker; status card (status, note, date set; open loops
       by type; last 5 decisions; next actions with due dates); timeline; `s` sets status (a
       `status` entry); add and rename projects.

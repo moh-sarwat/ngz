@@ -365,3 +365,134 @@ describe("changing entries (M1.8b)", () => {
     expect(await readFile(file, "utf8")).toBe(before);
   });
 });
+
+describe("VaultService trash and undo (M1.8c)", () => {
+  const at = (h: number, m = 0) => new Date(2027, 0, 15, h, m, 0);
+  const text = (path: string) => readFile(join(vault, path), "utf8");
+  const bodies = (svc: VaultService) =>
+    svc
+      .today(at(12))
+      .groups.flatMap((g) => g.entries.map((e) => e.body.trim()))
+      .sort();
+
+  it("moves an entry to the trash and puts it back, byte for byte", async () => {
+    const svc = await open();
+    const saved = await svc.capture("#harbor !n walrus count", at(9));
+    const before = await text(saved.path);
+    changes = [];
+
+    const trashed = await svc.trash(saved.path);
+    expect(apiCalls["entry.trash"].output.safeParse(trashed).success).toBe(true);
+    expect(trashed).toEqual({ path: saved.path, trashed: `.trash/${saved.path}` });
+    expect(await text(trashed.trashed)).toBe(before);
+    expect(bodies(svc)).toEqual([]);
+    expect(changed()).toContain(saved.path);
+
+    const undone = await svc.undo();
+    expect(apiCalls["entry.undo"].output.safeParse(undone).success).toBe(true);
+    expect(undone).toEqual({ undone: { action: "trash", path: saved.path } });
+    expect(await text(saved.path)).toBe(before);
+    expect(bodies(svc)).toEqual(["walrus count"]);
+    expect(await svc.undo()).toEqual({});
+  });
+
+  it("undoes newest first: a change, an edit, a resolve and a trash", async () => {
+    const svc = await open();
+    const loop = await svc.capture("#harbor !b keys missing", at(9));
+    const original = await text(loop.path);
+
+    await svc.change({ path: loop.path, change: { field: "project", project: "atlas" } }, at(10));
+    const afterChange = await text(loop.path);
+    const read = await svc.read(loop.path);
+    await svc.update({ ...read.entry, text: "#atlas !b keys still missing" }, at(10));
+    const afterEdit = await text(loop.path);
+    const resolved = await svc.resolve({ path: loop.path, text: "keys arrived" }, at(11));
+    const other = await svc.capture("!n unrelated", at(11));
+    await svc.trash(other.path);
+
+    expect((await svc.undo()).undone).toEqual({ action: "trash", path: other.path });
+    expect((await svc.undo()).undone).toEqual({ action: "resolve", path: loop.path });
+    // The resolution is never deleted: it goes to the trash, and the loop is open again.
+    expect(await text(`.trash/${resolved.path}`)).toContain("keys arrived");
+    expect(svc.today(at(12)).groups.flatMap((g) => g.entries)).toContainEqual(
+      expect.objectContaining({ path: loop.path, open: true }),
+    );
+    expect(await text(loop.path)).toBe(afterEdit);
+    expect((await svc.undo()).undone).toEqual({ action: "edit", path: loop.path });
+    expect(await text(loop.path)).toBe(afterChange);
+    expect((await svc.undo()).undone).toEqual({
+      action: "change",
+      field: "project",
+      path: loop.path,
+    });
+    expect(await text(loop.path)).toBe(original);
+    expect(await svc.undo()).toEqual({});
+  });
+
+  it("does not record a change or an edit that wrote nothing", async () => {
+    const svc = await open();
+    const saved = await svc.capture("!a call the vendor", at(9));
+    await svc.change({ path: saved.path, change: { field: "type", type: "action" } }, at(10));
+    const read = await svc.read(saved.path);
+    await svc.update({ ...read.entry, text: read.entry.text }, at(10));
+    expect(await svc.undo()).toEqual({});
+  });
+
+  it("stops when the file changed since, writes nothing, and moves on to the action before", async () => {
+    const svc = await open();
+    const first = await svc.capture("!n first", at(9));
+    const second = await svc.capture("!n second", at(9));
+    await svc.trash(first.path);
+    await svc.change({ path: second.path, change: { field: "type", type: "action" } }, at(10));
+    const handEdited = `${await text(second.path)}edited by hand\n`;
+    await writeFile(join(vault, second.path), handEdited);
+
+    await expect(svc.undo()).rejects.toMatchObject({ code: "VAULT_FILE_CHANGED" });
+    expect(await text(second.path)).toBe(handEdited);
+    // That action can never be undone, so the next undo reaches the trash before it.
+    expect((await svc.undo()).undone).toEqual({ action: "trash", path: first.path });
+  });
+
+  it("never replaces a file that took a trashed entry's place", async () => {
+    const svc = await open();
+    const saved = await svc.capture("!n walrus", at(9));
+    await svc.trash(saved.path);
+    await writeFile(join(vault, saved.path), "someone else's file");
+    await expect(svc.undo()).rejects.toMatchObject({ code: "VAULT_FILE_EXISTS" });
+    expect(await text(saved.path)).toBe("someone else's file");
+    expect(await text(`.trash/${saved.path}`)).toContain("walrus");
+    expect(await svc.undo()).toEqual({});
+  });
+
+  it("keeps the action to try again when the failure is not about the file", async () => {
+    const svc = await open();
+    const saved = await svc.capture("!n walrus", at(9));
+    await svc.trash(saved.path);
+    // A folder where the entry's folder should be: putting it back fails to write.
+    const folder = join(vault, saved.path, "..");
+    await rename(folder, `${folder}-moved`);
+    await writeFile(folder, "not a folder");
+    await expect(svc.undo()).rejects.toMatchObject({ code: "VAULT_WRITE_FAILED" });
+    await rm(folder);
+    await rename(`${folder}-moved`, folder);
+    expect((await svc.undo()).undone).toEqual({ action: "trash", path: saved.path });
+  });
+
+  it("refuses to trash an entry that is gone", async () => {
+    const svc = await open();
+    await expect(svc.trash("entries/2026/12/gone.md")).rejects.toMatchObject({
+      code: "VAULT_FILE_NOT_FOUND",
+    });
+    expect(await svc.undo()).toEqual({});
+  });
+
+  it("starts with no history when the vault opens again", async () => {
+    const svc = await open();
+    const saved = await svc.capture("!n walrus", at(9));
+    await svc.trash(saved.path);
+    await svc.close();
+    service = undefined;
+    const again = await open();
+    expect(await again.undo()).toEqual({});
+  });
+});

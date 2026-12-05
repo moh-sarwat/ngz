@@ -5,6 +5,7 @@ export * from "./init.js";
 export * from "./people.js";
 export * from "./project-rename.js";
 export * from "./read.js";
+export * from "./restore.js";
 export * from "./scan.js";
 export * from "./search-text.js";
 export * from "./trash.js";

@@ -170,6 +170,8 @@ function serveApi(
     "entry.readDate": async (input) => (await vault.vault()).readDate(input),
     "entry.change": async (input) => (await vault.vault()).change(input),
     "entry.resolve": async (input) => (await vault.vault()).resolve(input),
+    "entry.trash": async ({ path }) => (await vault.vault()).trash(path),
+    "entry.undo": async () => (await vault.vault()).undo(),
   };
   ipcMain.handle(CALL_CHANNEL, (event, method: unknown, input: unknown) =>
     handleCall(handlers, method, input, {
