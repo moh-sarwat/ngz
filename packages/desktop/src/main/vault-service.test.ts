@@ -199,3 +199,77 @@ describe("VaultService", () => {
     await expect(open()).rejects.toMatchObject({ code: "VAULT_FILE_INVALID" });
   });
 });
+
+describe("today and editing (M1.7b)", () => {
+  // A day with nothing in the example vault.
+  const day = new Date(2027, 0, 15, 9, 0, 0);
+  const at = (h: number, m = 0) => new Date(2027, 0, 15, h, m, 0);
+
+  it("lists today's entries by project, newest project first, Inbox last", async () => {
+    const svc = await open();
+    expect(svc.today(day)).toEqual({ groups: [] });
+    await svc.capture("!n inbox first", at(9));
+    await svc.capture("#atlas !d atlas early", at(10));
+    await svc.capture("#harbor !r harbour", at(11));
+    await svc.capture("#atlas !n atlas late", at(12));
+    await svc.capture("!n yesterday's line", new Date(2027, 0, 14, 12));
+    const today = svc.today(at(13));
+    expect(apiCalls["entry.today"].output.safeParse(today).success).toBe(true);
+    expect(
+      today.groups.map((g) => [g.project?.slug ?? null, g.entries.map((e) => e.body.trim())]),
+    ).toEqual([
+      ["atlas", ["atlas late", "atlas early"]],
+      ["harbor", ["harbour"]],
+      [null, ["inbox first"]],
+    ]);
+    expect(today.groups[0]?.project?.name).toBe("Atlas checkout redesign");
+    expect(today.groups[1]?.entries[0]?.typeLabel).toEqual({ label: "Risk", labelAr: "مخاطرة" });
+  });
+
+  it("lists an entry logged earlier about today", async () => {
+    const svc = await open();
+    await svc.capture("!n planned visit ^2027-01-15 15:00", new Date(2027, 0, 10, 9));
+    expect(svc.today(day).groups[0]?.entries[0]?.body.trim()).toBe("planned visit");
+  });
+
+  it("gives the newest entry as text, nothing in a vault without entries", async () => {
+    const svc = await open();
+    await svc.capture("#atlas !a send the contract @sara", at(9));
+    const latest = await svc.latest();
+    expect(apiCalls["entry.latest"].output.safeParse(latest).success).toBe(true);
+    expect(latest.entry?.text).toBe("send the contract @sara #atlas !action");
+
+    await rm(join(vault, "entries"), { recursive: true, force: true });
+    await svc.close();
+    const empty = await open();
+    await waitFor(async () => expect(await empty.latest()).toEqual({}));
+  });
+
+  it("saves an edit over the same file, indexes it and reports it", async () => {
+    const svc = await open();
+    const saved = await svc.capture("!n walrus", at(9));
+    const latest = await svc.latest();
+    if (latest.entry === undefined) throw new Error("no entry");
+    changes = [];
+    const done = await svc.update({ ...latest.entry, text: "#harbor !n walrus count" }, at(10));
+    expect(apiCalls["entry.update"].output.safeParse(done).success).toBe(true);
+    expect(done).toMatchObject({ path: saved.path, changed: true });
+    expect(done.entry).toMatchObject({ id: saved.entry.id, project: "harbor" });
+    expect(search("count")).toEqual([saved.path]);
+    expect(changes).toContainEqual([saved.path]);
+    expect(svc.today(at(11)).groups.map((g) => g.project?.slug)).toEqual(["harbor"]);
+  });
+
+  it("refuses an edit to a file changed since it was read", async () => {
+    const svc = await open();
+    const saved = await svc.capture("!n walrus", at(9));
+    const latest = await svc.latest();
+    if (latest.entry === undefined) throw new Error("no entry");
+    const path = join(vault, saved.path);
+    await writeFile(path, (await readFile(path, "utf8")).replace("walrus", "seal"));
+    await expect(svc.update({ ...latest.entry, text: "!n mine" }, at(10))).rejects.toMatchObject({
+      code: "VAULT_FILE_CHANGED",
+    });
+    expect(await readFile(path, "utf8")).toContain("seal");
+  });
+});

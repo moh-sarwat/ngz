@@ -8,7 +8,7 @@ import { compare } from "./vault-files.js";
 
 /** The columns an EntrySummary is built from. */
 const SUMMARY_COLUMNS =
-  "e.path, e.id, e.type, e.project, e.occurred, e.people, e.owner, e.due, e.tags, e.body";
+  "e.path, e.id, e.type, e.project, e.occurred, e.created, e.people, e.owner, e.due, e.tags, e.body";
 
 interface SummaryRow {
   path: string;
@@ -16,6 +16,7 @@ interface SummaryRow {
   type: string;
   project: string | null;
   occurred: string;
+  created: string;
   people: string;
   owner: string | null;
   due: string | null;
@@ -32,6 +33,7 @@ function toSummary(row: SummaryRow): EntrySummary {
     type: row.type,
     ...(row.project === null ? {} : { project: row.project }),
     occurred: row.occurred,
+    created: row.created,
     people: StringList.parse(JSON.parse(row.people)),
     ...(row.owner === null ? {} : { owner: row.owner }),
     ...(row.due === null ? {} : { due: row.due }),
@@ -83,6 +85,42 @@ export function queryEntries(db: Database.Database, query: EntriesQuery = {}): E
     .map(toSummary);
 }
 
+/** A span of time in ms since the epoch: from `start`, up to but not including `end`. */
+export interface DayQuery {
+  start: number;
+  end: number;
+}
+
+/**
+ * Entries logged or happened in the span (ADR-0023 addendum), newest logged first; ties by
+ * the later id, then path. The capture screen asks for today's.
+ */
+export function queryDayEntries(db: Database.Database, query: DayQuery): EntrySummary[] {
+  return db
+    .prepare<DayQuery, SummaryRow>(
+      `SELECT ${SUMMARY_COLUMNS} FROM entries e
+       WHERE (e.created_ms >= @start AND e.created_ms < @end)
+          OR (e.occurred_ms >= @start AND e.occurred_ms < @end)
+       ORDER BY e.created_ms DESC, e.id DESC, e.path`,
+    )
+    .all({ start: query.start, end: query.end })
+    .map(toSummary);
+}
+
+/**
+ * The entry with the latest `created`, wherever it came from (ADR-0023 §4); ties go to the
+ * later id, then the path. Undefined in a vault with no entries.
+ */
+export function queryNewestEntry(db: Database.Database): EntrySummary | undefined {
+  const row = db
+    .prepare<[], SummaryRow>(
+      `SELECT ${SUMMARY_COLUMNS} FROM entries e
+       ORDER BY e.created_ms DESC, e.id DESC, e.path LIMIT 1`,
+    )
+    .get();
+  return row === undefined ? undefined : toSummary(row);
+}
+
 /** Entries with no `project`, newest first. */
 export function queryInbox(db: Database.Database): EntrySummary[] {
   return db
@@ -101,11 +139,11 @@ export function queryInbox(db: Database.Database): EntrySummary[] {
  * (later ULID), then the path, so the answer never depends on read order.
  */
 export function queryProjectStates(db: Database.Database): ProjectState[] {
-  type StatusRow = SummaryRow & { status: string; occurred_ms: number; created: string };
+  type StatusRow = SummaryRow & { status: string; occurred_ms: number };
   const latest = new Map<string, { entry: EntrySummary; status: ProjectStatus; key: SortKey }>();
   const rows = db
     .prepare<[], StatusRow>(
-      `SELECT ${SUMMARY_COLUMNS}, e.status, e.occurred_ms, e.created FROM entries e
+      `SELECT ${SUMMARY_COLUMNS}, e.status, e.occurred_ms FROM entries e
        WHERE e.type = 'status' AND e.status IS NOT NULL AND e.project IS NOT NULL`,
     )
     .all();

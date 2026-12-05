@@ -17,6 +17,7 @@ export const ar: Messages = {
     VAULT_FILE_INVALID: "تعذّرت قراءة ملف في الخزنة، فتركه NGZ دون تغيير.",
     VAULT_FOLDER_NOT_EMPTY: "في هذا المجلد ملفات أخرى. تحتاج الخزنة الجديدة إلى مجلد فارغ.",
     VAULT_FILE_EXISTS: "هذا مستخدم بالفعل.",
+    VAULT_FILE_CHANGED: "تغيّر الملف على القرص أثناء التعديل، فلم يحفظ NGZ فوقه. نصّك ما زال هنا.",
     other: "حدث خطأ ما.",
   },
   capture: {
@@ -60,6 +61,21 @@ export const ar: Messages = {
     saved: {
       inProject: "حُفظ في",
       inbox: "حُفظ في صندوق الوارد.",
+      editInProject: "حُفظ التعديل في",
+      editInbox: "حُفظ التعديل في صندوق الوارد.",
+      unchanged: "لم يتغيّر شيء، فبقي المُدخَل كما هو.",
+    },
+    editing: {
+      notice: "تعديل آخر مُدخَل.",
+      save: "الحفظ فوقه",
+      cancel: "إلغاء",
+      nothing: "لا يوجد مُدخَل لتعديله بعد.",
+    },
+    today: {
+      title: "اليوم",
+      empty: "لم يُسجَّل شيء اليوم بعد.",
+      inbox: "صندوق الوارد",
+      editing: "(قيد التعديل)",
     },
   },
   firstRun: {
@@ -134,7 +150,7 @@ export const ar: Messages = {
       search: { open: "بحث" },
       help: { shortcuts: "عرض هذه الاختصارات" },
       dialog: { close: "إغلاق نافذة كهذه" },
-      input: { focus: "الانتقال إلى خانة الكتابة", leave: "مغادرة خانة الكتابة" },
+      input: { focus: "الانتقال إلى خانة الكتابة", leave: "مغادرة خانة الكتابة، أو إلغاء التعديل" },
       go: {
         capture: "الانتقال إلى التدوين",
         project: "الانتقال إلى مشروع",

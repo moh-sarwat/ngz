@@ -494,3 +494,83 @@ bdi.token {
   margin-block-start: var(--space-4);
   color: var(--text-muted);
 }
+
+/* Editing the newest entry (ADR-0023 §4): a solid accent border and one line saying so. */
+.capture-input[data-editing="true"] {
+  border-color: var(--accent);
+}
+
+.capture-editing {
+  margin-block: var(--space-1) 0;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-small);
+}
+
+/* Today's entries, grouped by project, under the input. */
+.today {
+  margin-block-start: var(--space-6);
+}
+
+.today-title {
+  font-size: var(--text-body);
+  line-height: var(--line-body);
+}
+
+.today-empty {
+  color: var(--text-muted);
+}
+
+.today-group {
+  margin-block-start: var(--space-4);
+}
+
+.today-project {
+  margin-block: 0 var(--space-1);
+  font-size: var(--text-small);
+  line-height: var(--line-small);
+  font-weight: var(--weight-strong);
+  color: var(--text-muted);
+}
+
+.today-entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.today-entry {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border-inline-start: 2px solid transparent;
+}
+
+.today-entry[aria-current="true"] {
+  border-inline-start-color: var(--accent);
+  background: var(--surface);
+}
+
+.today-type {
+  flex: none;
+  min-inline-size: 72px;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+
+.today-body {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.today-time {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}

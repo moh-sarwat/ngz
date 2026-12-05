@@ -3,6 +3,9 @@
 // A `#name` that names no project is offered as a new one; `Alt+Enter` creates it, then saves
 // the line into it. Projects are never created without that key or click. Saving never waits
 // for a preview: the preview only shows what a save would do.
+//
+// `↑` in an empty input brings back the newest entry in the vault to edit (ADR-0023 §4):
+// `Enter` saves over it, `Esc` cancels and changes nothing. Today's entries sit below.
 import type { CaptureHint, CapturePreview, CaptureWarning, NgzErrorCode } from "@ngz/contracts";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,11 +16,14 @@ import { ActionKeys } from "../shortcuts/cheat-sheet.js";
 import { useShortcut } from "../shortcuts/shortcuts.js";
 import { Chips } from "./chips.js";
 import { HintList, needsAttention } from "./hint-list.js";
+import { TodayList } from "./today-list.js";
 
 /** The input grows with the text up to this many lines, then scrolls. */
 const MAX_ROWS = 8;
 
 interface Saved {
+  /** `edit` saved over an entry; `unchanged` found nothing to save. */
+  readonly kind: "new" | "edit" | "unchanged";
   readonly project: string | undefined;
   readonly hints: readonly CaptureHint[];
   readonly warnings: readonly CaptureWarning[];
@@ -29,6 +35,12 @@ interface AskSlug {
   readonly slug: string;
 }
 
+/** The entry open in the input, and the hash it was read with. */
+interface Editing {
+  readonly path: string;
+  readonly hash: string | null;
+}
+
 export function CaptureScreen({ api }: { api: ApiClient }) {
   const { t } = useTranslation();
   const ids = useId();
@@ -38,11 +50,15 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
   const [error, setError] = useState<NgzErrorCode>();
   const [ask, setAsk] = useState<AskSlug>();
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<Editing>();
+  const [nothingToEdit, setNothingToEdit] = useState(false);
   const running = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const slugInput = useRef<HTMLInputElement>(null);
   const latestText = useRef(text);
   latestText.current = text;
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
   // Each preview asked for gets a number; an answer to an older one is dropped.
   const previewSeq = useRef(0);
 
@@ -83,6 +99,7 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
     setText(value);
     setSaved(undefined);
     setError(undefined);
+    setNothingToEdit(false);
     requestPreview(value);
   };
 
@@ -98,6 +115,7 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
       setText("");
       setPreview(undefined);
       setAsk(undefined);
+      setEditing(undefined);
       setSaved(done);
     } catch (e) {
       setError(errorCode(e));
@@ -110,9 +128,64 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
     }
   };
 
+  /** Saves the text: over the entry being edited, else as a new entry. */
   const capture = async (): Promise<Saved> => {
-    const result = await api.call("entry.capture", { text: latestText.current });
-    return { project: result.entry.project, hints: result.hints, warnings: result.warnings };
+    const text = latestText.current;
+    const open = editingRef.current;
+    if (open !== undefined) {
+      const result = await api.call("entry.update", { ...open, text });
+      return {
+        kind: result.changed ? "edit" : "unchanged",
+        project: result.entry.project,
+        hints: result.hints,
+        warnings: result.warnings,
+      };
+    }
+    const result = await api.call("entry.capture", { text });
+    return {
+      kind: "new",
+      project: result.entry.project,
+      hints: result.hints,
+      warnings: result.warnings,
+    };
+  };
+
+  /** `↑` in an empty input: the newest entry in the vault, as text to edit. */
+  const editLast = async () => {
+    if (running.current) return;
+    running.current = true;
+    setError(undefined);
+    setSaved(undefined);
+    try {
+      const { entry } = await api.call("entry.latest", {});
+      // Typing began while it was asked for: the text typed wins.
+      if (latestText.current !== "") return;
+      if (entry === undefined) {
+        setNothingToEdit(true);
+        return;
+      }
+      setEditing({ path: entry.path, hash: entry.hash });
+      setText(entry.text);
+      requestPreview(entry.text);
+      // The cursor goes to the end, where the tokens are.
+      requestAnimationFrame(() => {
+        const el = input.current;
+        el?.setSelectionRange(el.value.length, el.value.length);
+      });
+    } catch (e) {
+      setError(errorCode(e));
+    } finally {
+      running.current = false;
+    }
+  };
+
+  const cancelEdit = () => {
+    previewSeq.current++;
+    setEditing(undefined);
+    setText("");
+    setPreview(undefined);
+    setError(undefined);
+    focusInput();
   };
 
   const save = () => {
@@ -157,7 +230,16 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
   useShortcut("entry.acceptChips", save, ask === undefined);
   useShortcut("entry.saveAsTyped", save, ask === undefined);
   useShortcut("entry.createProject", offerCreate, ask === undefined && !!preview?.newProject);
-  useShortcut("input.leave", () => (ask === undefined ? input.current?.blur() : cancelAsk()));
+  useShortcut(
+    "entry.editLast",
+    () => void editLast(),
+    text === "" && editing === undefined && ask === undefined && !busy,
+  );
+  useShortcut("input.leave", () => {
+    if (ask !== undefined) cancelAsk();
+    else if (editing !== undefined) cancelEdit();
+    else input.current?.blur();
+  });
   useShortcut("input.focus", focusInput);
   useShortcut("go.capture", focusInput);
 
@@ -190,9 +272,21 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
         readOnly={busy}
         placeholder={t("capture.placeholder")}
         data-attention={needsAttention(preview?.hints ?? []) ? "true" : undefined}
-        aria-describedby={`${ids}-read`}
+        data-editing={editing === undefined ? undefined : "true"}
+        aria-describedby={editing === undefined ? `${ids}-read` : `${ids}-editing ${ids}-read`}
         onChange={(e) => change(e.target.value)}
       />
+      {editing === undefined ? null : (
+        <p id={`${ids}-editing`} className="capture-editing">
+          {t("capture.editing.notice")}{" "}
+          <span className="capture-editing-keys">
+            {t("capture.editing.save")} <ActionKeys id="entry.save" />
+          </span>{" "}
+          <button type="button" disabled={busy} onClick={cancelEdit}>
+            {t("capture.editing.cancel")} <ActionKeys id="input.leave" />
+          </button>
+        </p>
+      )}
       <div id={`${ids}-read`} className="capture-read">
         {preview === undefined ? null : <Chips preview={preview} />}
         <HintList hints={hints} />
@@ -243,14 +337,23 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
           </div>
         </div>
       )}
+      {nothingToEdit ? (
+        <p role="status" className="capture-saved">
+          {t("capture.editing.nothing")}
+        </p>
+      ) : null}
       {saved === undefined ? null : (
         <div role="status" className="capture-saved">
           <p>
-            {saved.project === undefined ? (
-              t("capture.saved.inbox")
+            {saved.kind === "unchanged" ? (
+              t("capture.saved.unchanged")
+            ) : saved.project === undefined ? (
+              t(saved.kind === "edit" ? "capture.saved.editInbox" : "capture.saved.inbox")
             ) : (
               <>
-                {t("capture.saved.inProject")}{" "}
+                {t(
+                  saved.kind === "edit" ? "capture.saved.editInProject" : "capture.saved.inProject",
+                )}{" "}
                 <bdi className="token" dir="ltr">{`#${saved.project}`}</bdi>
               </>
             )}
@@ -259,6 +362,7 @@ export function CaptureScreen({ api }: { api: ApiClient }) {
         </div>
       )}
       {error === undefined ? null : <ErrorLine code={error} />}
+      <TodayList api={api} editingPath={editing?.path} />
     </section>
   );
 }

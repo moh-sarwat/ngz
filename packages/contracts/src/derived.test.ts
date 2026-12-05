@@ -7,6 +7,7 @@ const entry = {
   type: "status",
   project: "atlas",
   occurred: "2026-12-02T14:20:00+03:00",
+  created: "2026-12-02T14:21:00+03:00",
   people: [],
   tags: [],
   body: "On track.",

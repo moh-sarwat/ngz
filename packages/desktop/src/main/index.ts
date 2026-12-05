@@ -162,6 +162,9 @@ function serveApi(
     "project.add": async (input) => (await vault.vault()).addProject(input),
     "entry.capture": async ({ text }) => (await vault.vault()).capture(text),
     "entry.preview": async ({ text }) => (await vault.vault()).preview(text),
+    "entry.today": async () => (await vault.vault()).today(),
+    "entry.latest": async () => (await vault.vault()).latest(),
+    "entry.update": async (input) => (await vault.vault()).update(input),
   };
   ipcMain.handle(CALL_CHANNEL, (event, method: unknown, input: unknown) =>
     handleCall(handlers, method, input, {

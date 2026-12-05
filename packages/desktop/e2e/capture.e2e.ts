@@ -1,5 +1,6 @@
 // The capture screen in the built app (ADR-0023): typing shows chips, Enter saves to disk, and
-// Alt+Enter creates a project named after # before saving into it. Run with `pnpm e2e`.
+// Alt+Enter creates a project named after # before saving into it. Today's entries show under
+// the input, and ↑ edits the newest entry in place (M1.7b). Run with `pnpm e2e`.
 import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -82,4 +83,39 @@ test("Alt+Enter creates the project named after #, then saves into it", async ()
   expect(await readFile(join(vault, "projects", "orchard.md"), "utf8")).toContain("name: Orchard");
   const saved = (await entryTexts()).find((t) => t.includes("e2e kickoff"));
   expect(saved).toContain("project: orchard");
+});
+
+test("today's entries show under the input, by project", async () => {
+  const win = await app.firstWindow();
+  const today = win.getByRole("region", { name: "Today" });
+  await expect(today.getByRole("region", { name: "Atlas checkout redesign" })).toContainText(
+    "e2e typed in the box",
+  );
+  await expect(today.getByRole("region", { name: "Orchard" })).toContainText("e2e kickoff");
+});
+
+test("↑ edits the newest entry in place; Esc cancels", async () => {
+  const win = await app.firstWindow();
+  const box = win.getByRole("textbox", { name: "New entry" });
+  await box.focus();
+  const before = (await entryTexts()).length;
+  await box.press("ArrowUp");
+  await expect(box).toHaveValue("e2e kickoff #orchard !note");
+  await box.press("End");
+  await box.pressSequentially(" revised +q4");
+  await box.press("Enter");
+  await expect(win.getByRole("status").locator("p").first()).toHaveText("Edit saved in #orchard");
+  const texts = await entryTexts();
+  expect(texts).toHaveLength(before);
+  const edited = texts.find((t) => t.includes("e2e kickoff revised"));
+  expect(edited).toContain("tags: [q4]");
+  expect(edited).toContain("edited: ");
+  expect(texts.some((t) => t.includes("e2e kickoff\n"))).toBe(false);
+
+  await box.press("ArrowUp");
+  await expect(box).toHaveValue("e2e kickoff revised #orchard !note +q4");
+  await box.press("Escape");
+  await expect(box).toHaveValue("");
+  await expect(box).toBeFocused();
+  expect(await entryTexts()).toEqual(texts);
 });

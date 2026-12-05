@@ -3,6 +3,7 @@
 // the index not updated). Codes, not sentences, so the CLI writes English and the UI can
 // translate them. Each code is stable: never renamed or reused for something else.
 import { z } from "zod";
+import { EntrySummary } from "./derived.js";
 import { Problem } from "./errors.js";
 import { Handle, Slug } from "./primitives.js";
 
@@ -83,3 +84,37 @@ export const CapturePreview = z.strictObject({
   newProject: z.string().min(1).optional(),
 });
 export type CapturePreview = z.infer<typeof CapturePreview>;
+
+/** An entry in today's list under the capture input, with its type's labels. */
+export const TodayEntry = EntrySummary.extend({
+  /** `label` and `label_ar` from types.yaml; a type not listed there shows its key. */
+  typeLabel: z.strictObject({ label: z.string().min(1), labelAr: z.string().min(1) }),
+});
+export type TodayEntry = z.infer<typeof TodayEntry>;
+
+/**
+ * Today's entries for one project, or for the Inbox when `project` is absent. `name` is the
+ * project's name, or its slug when it has no file.
+ */
+export const TodayGroup = z.strictObject({
+  project: z.strictObject({ slug: Slug, name: z.string().min(1) }).optional(),
+  entries: z.array(TodayEntry),
+});
+export type TodayGroup = z.infer<typeof TodayGroup>;
+
+/** A path to an entry file, from the vault root: `entries/…/<name>.md`, never out of it. */
+export const EntryPath = z
+  .string()
+  .max(1000)
+  .regex(/^entries\/[^:]+\.md$/, "not an entry path")
+  .refine((p) => !p.split("/").some((part) => part === ".." || part === "."), "not an entry path");
+
+/** An entry brought back into the capture input to edit (ADR-0023 §4). */
+export const EntryForEdit = z.strictObject({
+  path: EntryPath,
+  /** The file's hash as read; the edit is refused if the file changed since. */
+  hash: z.string().min(1).nullable(),
+  /** The body with the entry's fields written back as tokens. */
+  text: z.string(),
+});
+export type EntryForEdit = z.infer<typeof EntryForEdit>;

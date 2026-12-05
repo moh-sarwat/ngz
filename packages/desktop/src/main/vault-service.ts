@@ -1,9 +1,23 @@
 // The open vault in the main process: one index kept open, kept current by a watcher, and the
 // vault's settings read once for saving (docs/SPEC.md §3). No Electron here, so it is tested
 // with plain Node; index.ts connects `onChanged` to the windows.
-import type { ApiInput, ApiOutput, CaptureWarning, ProjectFrontmatter } from "@ngz/contracts";
+import type {
+  ApiInput,
+  ApiOutput,
+  CaptureWarning,
+  EntrySummary,
+  ProjectFrontmatter,
+  TodayGroup,
+} from "@ngz/contracts";
 import { createProject, VaultIndex, type VaultWatcher, watchVault } from "@ngz/core";
-import { type CaptureVault, captureEntry, loadCaptureVault, previewEntry } from "@ngz/parser";
+import {
+  type CaptureVault,
+  captureEntry,
+  editEntry,
+  loadCaptureVault,
+  previewEntry,
+  readEntryForEdit,
+} from "@ngz/parser";
 
 export interface VaultServiceOptions {
   readonly vault: string;
@@ -84,6 +98,75 @@ export class VaultService {
       hints: saved.hints,
       warnings,
       peopleAdded: saved.peopleAdded,
+    };
+  }
+
+  /**
+   * Today's entries by local time: logged today or happened today (ADR-0023 addendum),
+   * grouped by project. The project with the newest entry comes first, the Inbox last.
+   */
+  today(now: Date = new Date()): ApiOutput<"entry.today"> {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const entries = this.index.dayEntries({ start: start.getTime(), end: end.getTime() });
+    // Entries come newest logged first, so groups are made in the order wanted.
+    const groups = new Map<string | undefined, TodayGroup>();
+    for (const entry of entries) {
+      let group = groups.get(entry.project);
+      if (group === undefined) {
+        group = { entries: [] };
+        if (entry.project !== undefined) {
+          const name = this.context.projectNames.get(entry.project) ?? entry.project;
+          group.project = { slug: entry.project, name };
+        }
+        groups.set(entry.project, group);
+      }
+      group.entries.push(this.withLabel(entry));
+    }
+    const inbox = groups.get(undefined);
+    groups.delete(undefined);
+    return { groups: inbox === undefined ? [...groups.values()] : [...groups.values(), inbox] };
+  }
+
+  /** The newest entry in the vault as text to edit, or nothing when it has none. */
+  async latest(): Promise<ApiOutput<"entry.latest">> {
+    const newest = this.index.newestEntry();
+    if (newest === undefined) return {};
+    const read = await readEntryForEdit(this.context, newest.path);
+    return { entry: { path: read.path, hash: read.hash, text: read.text } };
+  }
+
+  /**
+   * Saves text over an entry read with `latest` (ADR-0023 §4). Throws `VAULT_FILE_CHANGED`
+   * if the file changed since; the index is updated before this returns.
+   */
+  async update(input: ApiInput<"entry.update">, now?: Date): Promise<ApiOutput<"entry.update">> {
+    const saved = await editEntry(this.context, input, input.text, now);
+    const warnings: CaptureWarning[] = [...this.context.warnings, ...saved.warnings];
+    if (saved.changed) {
+      try {
+        await this.index.update([saved.path]);
+      } catch (error) {
+        this.options.log("updating the index after an edit failed", error);
+        warnings.push({ code: "INDEX_NOT_UPDATED", message: message(error) });
+      }
+      this.options.onChanged([saved.path]);
+    }
+    return {
+      path: saved.path,
+      entry: saved.entry,
+      changed: saved.changed,
+      hints: saved.hints,
+      warnings,
+      peopleAdded: saved.peopleAdded,
+    };
+  }
+
+  private withLabel(entry: EntrySummary) {
+    const labels = this.context.typeLabels.get(entry.type);
+    return {
+      ...entry,
+      typeLabel: { label: labels?.label ?? entry.type, labelAr: labels?.label_ar ?? entry.type },
     };
   }
 

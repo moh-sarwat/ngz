@@ -12,6 +12,8 @@ export const EntrySummary = z.object({
   type: z.string().min(1),
   project: Slug.optional(),
   occurred: Timestamp,
+  /** When it was logged. */
+  created: Timestamp,
   people: z.array(Handle),
   owner: Handle.optional(),
   due: DateOnly.optional(),

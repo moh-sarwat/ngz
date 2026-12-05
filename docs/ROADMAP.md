@@ -112,7 +112,7 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.6b First-run screens.** Pick or create; project names with slugs filled in;
         the guided first entry; en + ar; a shortcut for every action (`Mod+O`, `Mod+N`,
         `Mod+Shift+Enter`; ADR-0022 addendum).
-- [ ] **M1.7 Capture screen (`g c`).** Live chips while typing, `Enter` saves, `Shift+Enter`
+- [x] **M1.7 Capture screen (`g c`).** Live chips while typing, `Enter` saves, `Shift+Enter`
       new line, `↑` edits the last entry; today's entries by project; hints as in `ngz add`,
       including "Create project X?". Projects are never created silently.
       Split into two PRs; the choices follow ADR-0023.
@@ -121,8 +121,9 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
         dashed border when something typed is not understood; `Enter`, `Tab` and
         `Mod+Enter` save, `Shift+Enter` adds a line; "Create project X?" offered live,
         `Alt+Enter` (`entry.createProject`) creates it and saves into it.
-  - [ ] **M1.7b Today and editing.** Today's entries by project under the input; `↑` in an
-        empty input edits the newest entry in the vault, `Esc` cancels.
+  - [x] **M1.7b Today and editing.** Today's entries by project under the input (logged or
+        happened today); `↑` in an empty input edits the newest entry in the vault, `Enter`
+        saves over the same file, `Esc` cancels (ADR-0023 addendum).
 - [ ] **M1.8 Lists and entry actions.** Long lists stay fast; `j`/`k`/`Enter`/`e`; `x`
       resolves (a `resolution` entry); `t`/`p`/`d` change type, project, date; `Del` moves to
       the trash with an undo toast; `Ctrl/Cmd+Z` undoes.

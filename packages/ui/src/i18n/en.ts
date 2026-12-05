@@ -20,6 +20,8 @@ export const en = {
     VAULT_FILE_INVALID: "A file in the vault couldn't be read, so NGZ left it untouched.",
     VAULT_FOLDER_NOT_EMPTY: "That folder has other files in it. A new vault needs an empty folder.",
     VAULT_FILE_EXISTS: "That's already taken.",
+    VAULT_FILE_CHANGED:
+      "The file changed on disk while you were editing, so NGZ didn't save over it. Your text is still here.",
     other: "Something went wrong.",
   },
   /** The capture screen, the app's home (ADR-0023). */
@@ -74,6 +76,25 @@ export const en = {
       /** Before the project's #slug. */
       inProject: "Saved in",
       inbox: "Saved in the Inbox.",
+      /** After an edit (ADR-0023 §4). Before the project's #slug. */
+      editInProject: "Edit saved in",
+      editInbox: "Edit saved in the Inbox.",
+      unchanged: "Nothing changed, so the entry was left as it was.",
+    },
+    /** Editing the newest entry with ↑ (ADR-0023 §4). Each is followed by its key. */
+    editing: {
+      notice: "Editing your last entry.",
+      save: "Save over it",
+      cancel: "Cancel",
+      nothing: "There's no entry to edit yet.",
+    },
+    /** The list under the input: logged today or happened today. */
+    today: {
+      title: "Today",
+      empty: "Nothing logged today yet.",
+      inbox: "Inbox",
+      /** Read out for the entry being edited. */
+      editing: "(editing)",
     },
   },
   /** The first-run screens (docs/SPEC.md "First run", ADR-0022). */
@@ -163,7 +184,7 @@ export const en = {
       search: { open: "Search" },
       help: { shortcuts: "Show these shortcuts" },
       dialog: { close: "Close a window like this one" },
-      input: { focus: "Go to the input", leave: "Leave the input" },
+      input: { focus: "Go to the input", leave: "Leave the input, or cancel an edit" },
       go: { capture: "Go to Capture", project: "Go to a project", timeline: "Go to Timeline" },
       language: { switch: "Switch between English and Arabic" },
       undo: "Undo",
