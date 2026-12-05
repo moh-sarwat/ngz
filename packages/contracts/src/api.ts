@@ -138,6 +138,29 @@ export const apiCalls = {
     output: z.strictObject({ path: z.string().min(1), entry: EntryFrontmatter }),
   },
   /**
+   * Changes a project's name and slug: `r` on the project screen (ADR-0025 §4). A new name
+   * only edits the project file. A new slug runs the same rename as `ngz project rename`
+   * (ADR-0015): every entry naming the project is rewritten and the old slug kept as an alias.
+   * Not in `Ctrl/Cmd+Z`'s history. `VAULT_FILE_NOT_FOUND` when there is no such project,
+   * `VAULT_FILE_EXISTS` when the new slug is taken, `VAULT_FILE_INVALID` when an entry file
+   * that may name the project does not parse (nothing is changed then).
+   */
+  "project.rename": {
+    input: z.strictObject({
+      slug: Slug,
+      name: z.string().trim().min(1),
+      /** The new slug; leave out, or give `slug`, to keep it. */
+      newSlug: Slug.optional(),
+    }),
+    output: z.strictObject({
+      /** Where the project is now, from the vault root with `/` separators. */
+      path: z.string().min(1),
+      project: ProjectFrontmatter,
+      /** How many entry files were rewritten for a new slug; 0 when it was kept. */
+      entries: z.number().int().nonnegative(),
+    }),
+  },
+  /**
    * Saves one typed line as an entry, as `ngz add` does: tokens and rules, no AI. The entry
    * is on disk when this returns; hints and warnings never mean it was not saved.
    */

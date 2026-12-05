@@ -195,6 +195,7 @@ function Screens({ api }: { api: ApiClient }) {
           api={api}
           slug={screen.slug}
           onEdit={(entry) => setScreen({ kind: "capture", editPath: entry.path })}
+          onRenamed={(slug) => setScreen({ kind: "project", slug })}
         />
       )}
       {picking ? (

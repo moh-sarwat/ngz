@@ -799,6 +799,43 @@ bdi.token {
   margin-inline-start: 0;
 }
 
+/* The box that adds a project (in the picker) or renames one (r): name and short name. */
+.project-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+
+.project-heading .project-title {
+  margin-block: 0;
+}
+
+.project-rename {
+  font-size: var(--text-small);
+}
+
+.project-form {
+  min-inline-size: 0;
+  margin-inline: 0;
+}
+
+/* A floated legend is laid out as a grid item, like the label of the other boxes. */
+.project-form > legend {
+  float: inline-start;
+  padding: 0;
+}
+
+.project-form p {
+  margin: 0;
+}
+
+.project-form [role="alert"] {
+  display: grid;
+  gap: var(--space-2);
+}
+
 /* The bar that goes between screens, each button with its keys (ADR-0025 §8). */
 .screen-nav {
   display: flex;

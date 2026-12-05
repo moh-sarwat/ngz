@@ -18,8 +18,11 @@ import {
   createProject,
   type FileSnapshot,
   moveToTrash,
+  readProject,
+  renameProject as renameProjectFiles,
   restoreFromTrash,
   snapshotFile,
+  updateProject,
   VaultIndex,
   type VaultWatcher,
   watchVault,
@@ -534,6 +537,50 @@ export class VaultService {
     await this.reloadSettings();
     this.options.onChanged([saved.path]);
     return { path: saved.path, project: saved.data };
+  }
+
+  /**
+   * Changes a project's name and slug: `r` on the project screen (ADR-0025 §4). A new slug
+   * runs the same rename as `ngz project rename` (ADR-0015) first, then a new name edits the
+   * project file. Neither goes into the undo history. The settings used for saving are read
+   * again before this returns, so `#newslug` works in the next capture.
+   */
+  async renameProject(input: ApiInput<"project.rename">): Promise<ApiOutput<"project.rename">> {
+    const vault = this.options.vault;
+    let path = `projects/${input.slug}.md`;
+    const changed: string[] = [];
+    let entries = 0;
+    if (input.newSlug !== undefined && input.newSlug !== input.slug) {
+      const renamed = await renameProjectFiles(vault, input.slug, input.newSlug);
+      changed.push(path, renamed.project, ...renamed.entries);
+      path = renamed.project;
+      entries = renamed.entries.length;
+    }
+    const read = await readProject(vault, path);
+    if (!read.ok) {
+      if (read.problem.code === "FILE_MISSING") {
+        throw new NgzError("VAULT_FILE_NOT_FOUND", `there is no project "${input.slug}"`);
+      }
+      throw new NgzError(
+        "VAULT_FILE_INVALID",
+        `${read.problem.path} does not parse (${read.problem.message})`,
+      );
+    }
+    let project = read.file.data;
+    if (project.name !== input.name) {
+      project = (await updateProject(vault, read.file, { set: { name: input.name } })).data;
+      if (!changed.includes(path)) changed.push(path);
+    }
+    if (changed.length === 0) return { path, project, entries };
+
+    try {
+      await this.index.update(changed);
+    } catch (error) {
+      this.options.log("updating the index after renaming a project failed", error);
+    }
+    await this.reloadSettings();
+    this.options.onChanged(changed);
+    return { path, project, entries };
   }
 
   /** Shortcut remaps from ngz.yaml, as last read. */

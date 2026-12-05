@@ -167,6 +167,16 @@ async function openPicker() {
   return screen.getByRole("dialog", { name: en.project.picker.title });
 }
 
+/** Alt+Enter where focus is: new project (entry.createProject). */
+async function altEnter() {
+  fireEvent.keyDown(document.activeElement ?? document.body, {
+    key: "Enter",
+    code: "Enter",
+    altKey: true,
+  });
+  await act(async () => {});
+}
+
 const options = () => screen.getAllByRole("option").map((o) => o.textContent);
 
 describe("filterProjects", () => {
@@ -217,6 +227,74 @@ describe("the g p picker", () => {
     expect(dialog.textContent).toContain(en.project.picker.none);
     await keys("Escape");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Alt+Enter turns it into a new-project form with what was typed; Enter adds and opens it", async () => {
+    const c = client({
+      "project.add": async () => ({
+        path: "projects/kestrel-ops.md",
+        project: { v: 1, slug: "kestrel-ops", name: "Kestrel Ops", aliases: [] },
+      }),
+    });
+    await show(c.api);
+    const dialog = await openPicker();
+    fireEvent.change(within(dialog).getByRole("combobox"), { target: { value: "Kestrel Ops" } });
+    await act(async () => {});
+    expect(dialog.textContent).toContain(en.project.picker.none);
+    await altEnter();
+    const name = within(dialog).getByLabelText(en.project.form.name) as HTMLInputElement;
+    expect(document.activeElement).toBe(name);
+    expect(name.value).toBe("Kestrel Ops");
+    expect((within(dialog).getByLabelText(en.project.form.slug) as HTMLInputElement).value).toBe(
+      "kestrel-ops",
+    );
+    await keys("Enter");
+    expect(callsTo(c.call, "project.add")).toEqual([{ slug: "kestrel-ops", name: "Kestrel Ops" }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(callsTo(c.call, "project.view")).toEqual([{ slug: "kestrel-ops" }]);
+  });
+
+  it("the button opens the form; an Arabic name needs a short name; Esc goes back to the list", async () => {
+    const c = client();
+    await show(c.api);
+    const dialog = await openPicker();
+    fireEvent.click(within(dialog).getByRole("button", { name: /New project/ }));
+    await act(async () => {});
+    const name = within(dialog).getByLabelText(en.project.form.name);
+    fireEvent.change(name, { target: { value: "مشروع المرفأ" } });
+    await act(async () => {});
+    expect((within(dialog).getByLabelText(en.project.form.slug) as HTMLInputElement).value).toBe(
+      "",
+    );
+    await keys("Enter");
+    expect(within(dialog).getByRole("alert").textContent).toBe(en.project.form.slugMissing);
+    fireEvent.change(within(dialog).getByLabelText(en.project.form.slug), {
+      target: { value: "Harbor 2" },
+    });
+    await keys("Enter");
+    expect(within(dialog).getByRole("alert").textContent).toBe(en.project.form.slugRule);
+    expect(callsTo(c.call, "project.add")).toEqual([]);
+    await keys("Escape");
+    await act(async () => {
+      await new Promise((r) => requestAnimationFrame(r));
+    });
+    expect(document.activeElement).toBe(within(dialog).getByRole("combobox"));
+    expect(options()).toHaveLength(2);
+  });
+
+  it("keeps the form open and says why when the short name is taken", async () => {
+    const c = client({
+      "project.add": async () => {
+        throw new NgzError("VAULT_FILE_EXISTS", "taken");
+      },
+    });
+    await show(c.api);
+    const dialog = await openPicker();
+    fireEvent.change(within(dialog).getByRole("combobox"), { target: { value: "atlas" } });
+    await altEnter();
+    await keys("Enter");
+    expect(within(dialog).getByRole("alert").textContent).toContain(en.errors.VAULT_FILE_EXISTS);
+    expect(within(dialog).getByLabelText(en.project.form.name)).toBeTruthy();
   });
 
   it("says how to make a project when the vault has none", async () => {
@@ -362,6 +440,77 @@ describe("the project screen", () => {
     await keys("KeyS", "Enter", "Enter");
     expect(screen.getByLabelText("At risk: why? (optional)")).toBeTruthy();
     expect(screen.getByRole("alert")).toBeTruthy();
+  });
+
+  it("r renames: a new name alone is saved at once", async () => {
+    const c = client({
+      "project.rename": async () => ({
+        path: "projects/atlas.md",
+        project: { v: 1, slug: "atlas", name: "Atlas v2" },
+        entries: 0,
+      }),
+    });
+    await showAtlas(c);
+    await keys("KeyR");
+    const name = screen.getByLabelText(en.project.form.name) as HTMLInputElement;
+    expect(document.activeElement).toBe(name);
+    expect(name.value).toBe("Atlas checkout redesign");
+    expect((screen.getByLabelText(en.project.form.slug) as HTMLInputElement).value).toBe("atlas");
+    fireEvent.change(name, { target: { value: "Atlas v2" } });
+    // The short name does not follow the name when renaming.
+    expect((screen.getByLabelText(en.project.form.slug) as HTMLInputElement).value).toBe("atlas");
+    await keys("Enter");
+    expect(callsTo(c.call, "project.rename")).toEqual([
+      { slug: "atlas", name: "Atlas v2", newSlug: "atlas" },
+    ]);
+    expect(screen.queryByLabelText(en.project.form.name)).toBeNull();
+  });
+
+  it("a new short name asks first, with the entries to rewrite; then the screen follows it", async () => {
+    const c = client({
+      "project.rename": async () => ({
+        path: "projects/orion.md",
+        project: { v: 1, slug: "orion", name: "Atlas checkout redesign", aliases: ["atlas"] },
+        entries: 4,
+      }),
+    });
+    await showAtlas(c);
+    fireEvent.click(screen.getByRole("button", { name: /Rename/ }));
+    await act(async () => {});
+    fireEvent.change(screen.getByLabelText(en.project.form.slug), { target: { value: "orion" } });
+    await keys("Enter");
+    const question = screen.getByRole("alert");
+    expect(question.textContent).toContain("Entries to rewrite: 4.");
+    expect(question.textContent).toContain("#atlas → #orion");
+    expect(callsTo(c.call, "project.rename")).toEqual([]);
+    // Esc goes back to the fields, with what was typed.
+    await keys("Escape");
+    const slugField = screen.getByLabelText(en.project.form.slug) as HTMLInputElement;
+    expect(slugField.value).toBe("orion");
+    expect(document.activeElement).toBe(slugField);
+    await keys("Enter");
+    expect(document.activeElement).toBe(
+      within(screen.getByRole("alert")).getByRole("button", { name: /Rename/ }),
+    );
+    await keys("Enter");
+    expect(callsTo(c.call, "project.rename")).toEqual([
+      { slug: "atlas", name: "Atlas checkout redesign", newSlug: "orion" },
+    ]);
+    expect(callsTo(c.call, "project.view").at(-1)).toEqual({ slug: "orion" });
+  });
+
+  it("goes back to the fields and says why when the rename fails", async () => {
+    const c = client({
+      "project.rename": async () => {
+        throw new NgzError("VAULT_FILE_EXISTS", "taken");
+      },
+    });
+    await showAtlas(c);
+    await keys("KeyR");
+    fireEvent.change(screen.getByLabelText(en.project.form.slug), { target: { value: "harbor" } });
+    await keys("Enter", "Enter");
+    expect(document.activeElement).toBe(screen.getByLabelText(en.project.form.slug));
+    expect(screen.getByRole("alert").textContent).toContain(en.errors.VAULT_FILE_EXISTS);
   });
 
   it("reads the project again when the vault changes", async () => {

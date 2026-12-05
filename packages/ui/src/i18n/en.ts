@@ -185,6 +185,28 @@ export const en = {
       empty: "No projects yet. Type # and a name in a new entry to make one.",
       open: "Open",
       close: "Close",
+      /** The button that opens the new-project box; its keys follow. */
+      add: "New project",
+    },
+    /** R on the project screen: the button beside the name; its keys follow. */
+    renameButton: "Rename",
+    /** The box that adds or renames a project (ADR-0025 §4). */
+    form: {
+      addLabel: "New project",
+      renameLabel: "Rename the project",
+      name: "Project name",
+      slug: "Short name",
+      nameMissing: "Type a name.",
+      slugMissing: "Type a short name in English letters, like atlas-launch.",
+      slugRule: "Use lowercase a-z, 0-9 and single hyphens, up to 40 characters.",
+      slugHelp:
+        "You write the short name after #. Changing it rewrites every entry in the project.",
+      /** Before a new short name is saved; the old and new #names follow. */
+      confirm: "Change the short name? Entries to rewrite: {{count}}.",
+      /** The old #name follows. */
+      keepsAlias: "A list of the changed files is kept, and the old short name still works:",
+      rename: "Rename",
+      back: "Back",
     },
     /** A project's status, from its latest status entry. */
     status: {
@@ -347,7 +369,7 @@ export const en = {
         acceptChips: "Choose the highlighted suggestion, or accept the suggested chips",
         saveAsTyped: "Save exactly as typed, without AI",
         editLast: "Edit your last entry (input empty)",
-        createProject: "Create the project named after # and save into it",
+        createProject: "Create a project: the one named after #, or in the project list",
       },
       list: {
         next: "Next item",
@@ -360,7 +382,7 @@ export const en = {
         changeDate: "Change the date",
         trash: "Move to trash",
       },
-      project: { setStatus: "Set the project's status" },
+      project: { setStatus: "Set the project's status", rename: "Rename the project" },
       vault: { open: "Open a vault", create: "Make a new vault" },
       setup: { continue: "Continue, or skip this step" },
     },

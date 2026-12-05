@@ -141,7 +141,7 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.8c Trash and undo.** `Del` moves to `.trash/` with an undo toast; `Ctrl/Cmd+Z`
         undoes every list action of this session; putting a file back from `.trash/`
         (ADR-0024 addendum: in a text box `Ctrl/Cmd+Z` undoes typing; no limit on the history).
-- [ ] **M1.9 Project screen (`g p`).** Picker; status card (status, note, date set; open loops
+- [x] **M1.9 Project screen (`g p`).** Picker; status card (status, note, date set; open loops
       by type; last 5 decisions; next actions with due dates); timeline; `s` sets status (a
       `status` entry); add and rename projects.
       Split into three PRs; the choices follow ADR-0025.
@@ -151,8 +151,9 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.9b Setting the status.** `s` lists the five statuses, then asks for an optional
         note; saves a `status` entry (ADR-0025 §10–12: `1`–`5` pick, a visible button,
         `Ctrl/Cmd+Z` takes it back).
-  - [ ] **M1.9c Adding and renaming projects.** Add a project from the picker; one box for
-        name and slug, a slug change confirmed and run as `ngz project rename`.
+  - [x] **M1.9c Adding and renaming projects.** Add a project from the picker; one box for
+        name and slug, a slug change confirmed and run as `ngz project rename` (ADR-0025
+        §13–15: `Alt+Enter` in the picker, `r` on the screen, the entry count asked first).
 - [ ] **M1.10 Timeline (`g t`).** All entries by day; filter by project, type, person; switch
       between "when it happened" and "when logged".
 - [ ] **M1.11 Palette, search, Inbox, Problems.** `Ctrl/Cmd+K` with every command and

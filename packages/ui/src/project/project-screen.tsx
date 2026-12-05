@@ -2,8 +2,8 @@
 // project's timeline. The card's status line says the status, its note and when it was set,
 // and counts the open loops by type. Next actions, the last decisions and the timeline's days
 // are groups of one shared list, so `j`/`k` go through all of them and every list key works
-// on every row (ADR-0025 §5). `s` sets the status (status-panel.tsx). Read again whenever the
-// vault changes.
+// on every row (ADR-0025 §5). `s` sets the status (status-panel.tsx); `r` renames the
+// project (project-form.tsx). Read again whenever the vault changes.
 import type { ApiOutput, NgzErrorCode, TodayEntry, UiLanguage } from "@ngz/contracts";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,6 +14,7 @@ import { EntryList, type ListGroup } from "../lists/entry-list.js";
 import { dateInWords, firstLine } from "../lists/entry-panel.js";
 import { ActionKeys } from "../shortcuts/cheat-sheet.js";
 import { useShortcut } from "../shortcuts/shortcuts.js";
+import { ProjectForm } from "./project-form.js";
 import { StatusPanel } from "./status-panel.js";
 
 type View = ApiOutput<"project.view">;
@@ -55,11 +56,14 @@ export function ProjectScreen({
   api,
   slug,
   onEdit,
+  onRenamed,
 }: {
   api: ApiClient;
   slug: string;
   /** `e` on an entry: it opens in the capture input (ADR-0025 §7). */
   onEdit: (entry: TodayEntry) => void;
+  /** The short name changed (`r`): show the project under its new one. */
+  onRenamed: (slug: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const language: UiLanguage = i18n.language === "ar" ? "ar" : "en";
@@ -85,21 +89,29 @@ export function ProjectScreen({
   useEffect(load, [load]);
   useEffect(() => api.on("vault.changed", load), [api, load]);
 
-  // `s`: the box under the status line. Focus goes back where it was when the box closes.
-  const [settingStatus, setSettingStatus] = useState(false);
+  // `s` and `r`: a box under the status line or the name, one at a time. Focus goes back
+  // where it was when the box closes.
+  const [box, setBox] = useState<"status" | "rename">();
   const focusBefore = useRef<HTMLElement | null>(null);
-  const openStatus = () => {
+  const openBox = (which: "status" | "rename") => {
     focusBefore.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setSettingStatus(true);
+    setBox(which);
   };
-  const closeStatus = useCallback(() => {
-    setSettingStatus(false);
+  const closeBox = useCallback(() => {
+    setBox(undefined);
     const before = focusBefore.current;
     focusBefore.current = null;
     if (before?.isConnected) before.focus();
   }, []);
-  useShortcut("project.setStatus", openStatus, view !== undefined && !settingStatus);
+  const settingStatus = box === "status";
+  const renaming = box === "rename";
+  useShortcut(
+    "project.setStatus",
+    () => openBox("status"),
+    view !== undefined && box === undefined,
+  );
+  useShortcut("project.rename", () => openBox("rename"), view !== undefined && box === undefined);
 
   const groups = useMemo(
     () =>
@@ -146,13 +158,35 @@ export function ProjectScreen({
   return (
     <section className="project" aria-labelledby={titleId}>
       <header className="project-card">
-        <h2 id={titleId} className="project-title">
-          <bdi dir="auto">{project.name}</bdi>{" "}
-          <bdi className="token" dir="ltr">{`#${project.slug}`}</bdi>
-          {project.archived ? (
-            <span className="project-archived">{t("project.archived")}</span>
-          ) : null}
-        </h2>
+        <div className="project-heading">
+          <h2 id={titleId} className="project-title">
+            <bdi dir="auto">{project.name}</bdi>{" "}
+            <bdi className="token" dir="ltr">{`#${project.slug}`}</bdi>
+            {project.archived ? (
+              <span className="project-archived">{t("project.archived")}</span>
+            ) : null}
+          </h2>
+          <button
+            type="button"
+            className="project-rename"
+            aria-expanded={renaming}
+            onClick={renaming ? closeBox : () => openBox("rename")}
+          >
+            {t("project.renameButton")} <ActionKeys id="project.rename" />
+          </button>
+        </div>
+        {renaming ? (
+          <ProjectForm
+            mode="rename"
+            api={api}
+            project={project}
+            entryCount={view.timeline.length}
+            close={closeBox}
+            onSaved={(r) => {
+              if (r.project.slug !== slug) onRenamed(r.project.slug);
+            }}
+          />
+        ) : null}
         <p className="project-status">
           <span className="project-status-value" data-status={view.status}>
             {t(`project.status.${view.status}`)}
@@ -174,13 +208,13 @@ export function ProjectScreen({
             type="button"
             className="project-set-status"
             aria-expanded={settingStatus}
-            onClick={settingStatus ? closeStatus : openStatus}
+            onClick={settingStatus ? closeBox : () => openBox("status")}
           >
             {t("project.setStatus.button")} <ActionKeys id="project.setStatus" />
           </button>
         </p>
         {settingStatus ? (
-          <StatusPanel api={api} slug={project.slug} current={view.status} close={closeStatus} />
+          <StatusPanel api={api} slug={project.slug} current={view.status} close={closeBox} />
         ) : null}
         <p className="project-loops">
           <span className="visually-hidden">{t("project.loops")}: </span>

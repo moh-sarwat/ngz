@@ -53,6 +53,7 @@ export const SHORTCUT_ACTIONS = [
   { id: "list.changeDate", keys: "D", where: "list" },
   { id: "list.trash", keys: "Del", where: "list" },
   { id: "project.setStatus", keys: "S", where: "project" },
+  { id: "project.rename", keys: "R", where: "project" },
   { id: "vault.open", keys: "Mod+O", where: "setup" },
   { id: "vault.create", keys: "Mod+N", where: "setup" },
   { id: "setup.continue", keys: "Mod+Shift+Enter", where: "setup" },
