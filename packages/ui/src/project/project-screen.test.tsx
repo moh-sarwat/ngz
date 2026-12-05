@@ -240,7 +240,7 @@ describe("the project screen", () => {
     await showAtlas();
     const card = document.querySelector(".project-card") as HTMLElement;
     expect(card.querySelector(".project-status")?.textContent).toBe(
-      "At risk Vendor slipped a week Set Tuesday, December 1, 2026",
+      "At risk Vendor slipped a week Set Tuesday, December 1, 2026 Set status S",
     );
     expect(card.querySelector(".project-loops")?.textContent).toBe(
       "Open loops: Blocker 1 · Action 2",
@@ -298,6 +298,72 @@ describe("the project screen", () => {
     expect(editing.value).toBe("call legal #atlas !a");
   });
 
+  it("s lists the statuses, then asks for a note, and saves a status entry", async () => {
+    const c = client({ "project.setStatus": async () => ({ path: "entries/x.md", entry: {} }) });
+    await showAtlas(c);
+    await keys("KeyS");
+    const box = screen.getByRole("listbox", { name: en.project.setStatus.label });
+    expect(document.activeElement).toBe(box);
+    expect(
+      within(box)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["1 On track", "2 At risk", "3 Blocked", "4 Paused", "5 Done"]);
+    // It starts on the status now; letters stay in the box.
+    expect(within(box).getByRole("option", { selected: true }).textContent).toBe("2 At risk");
+    await keys("KeyJ", "ArrowDown", "Enter");
+    const note = screen.getByLabelText("Blocked: why? (optional)");
+    expect(document.activeElement).toBe(note);
+    fireEvent.change(note, { target: { value: "  waiting on legal " } });
+    await keys("Enter");
+    expect(callsTo(c.call, "project.setStatus")).toEqual([
+      { slug: "atlas", status: "blocked", text: "waiting on legal" },
+    ]);
+    expect(screen.queryByLabelText("Blocked: why? (optional)")).toBeNull();
+  });
+
+  it("picks a status by its number, even on an Arabic layout, and an empty note says the status", async () => {
+    const c = client({ "project.setStatus": async () => ({ path: "entries/x.md", entry: {} }) });
+    await showAtlas(c, "ar");
+    await keys("KeyS");
+    // The physical 5 key, whatever character the layout gives it.
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "٥", code: "Digit5" });
+    await act(async () => {});
+    await keys("Enter");
+    expect(callsTo(c.call, "project.setStatus")).toEqual([
+      { slug: "atlas", status: "done", text: "الحالة: منجَز" },
+    ]);
+  });
+
+  it("Esc closes the box without saving, and the button opens it too", async () => {
+    const c = client();
+    await showAtlas(c);
+    await keys("KeyJ");
+    const row = document.activeElement;
+    await keys("KeyS", "Escape");
+    expect(screen.queryByRole("listbox", { name: en.project.setStatus.label })).toBeNull();
+    expect(document.activeElement).toBe(row);
+    await keys("KeyS", "Enter", "Escape");
+    expect(screen.queryByLabelText("At risk: why? (optional)")).toBeNull();
+    expect(callsTo(c.call, "project.setStatus")).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: /Set status/ }));
+    await act(async () => {});
+    expect(screen.getByRole("listbox", { name: en.project.setStatus.label })).toBeTruthy();
+  });
+
+  it("keeps the box open and says why when saving fails", async () => {
+    const c = client({
+      "project.setStatus": async () => {
+        throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
+      },
+    });
+    await showAtlas(c);
+    await keys("KeyS", "Enter", "Enter");
+    expect(screen.getByLabelText("At risk: why? (optional)")).toBeTruthy();
+    expect(screen.getByRole("alert")).toBeTruthy();
+  });
+
   it("reads the project again when the vault changes", async () => {
     const c = client();
     await showAtlas(c);
@@ -329,7 +395,7 @@ describe("the project screen", () => {
     const { statusEntry: _, ...view } = empty;
     await showAtlas(client({ "project.view": async () => view }));
     const card = document.querySelector(".project-card") as HTMLElement;
-    expect(card.querySelector(".project-status")?.textContent).toBe("No status yet");
+    expect(card.querySelector(".project-status")?.textContent).toBe("No status yet Set status S");
     expect(card.textContent).toContain(en.project.noLoops);
     expect(screen.getByText(en.project.empty)).toBeTruthy();
   });

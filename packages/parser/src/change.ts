@@ -1,10 +1,12 @@
 // Changing an entry from a list without opening it (ADR-0024): `t`, `p` and `d` change one
-// field, and `x` resolves an open loop with a new `resolution` entry. The file keeps its name
-// (VAULT_FORMAT §3), its other fields, its body and any keys NGZ does not know.
+// field, and `x` resolves an open loop with a new `resolution` entry; `s` on the project
+// screen sets a project's status with a new `status` entry (ADR-0025 §3). A changed file keeps
+// its name (VAULT_FORMAT §3), its other fields, its body and any keys NGZ does not know.
 import {
   type EntryChange,
   type EntryFrontmatter,
   NgzError,
+  type ProjectStatus,
   type ReadDate,
   SYSTEM_TYPES,
 } from "@ngz/contracts";
@@ -156,6 +158,38 @@ export async function resolveEntry(
     occurred: created,
     created,
     resolves: loop.id,
+    source: "typed",
+    parse: { by: "user", reviewed: true },
+  };
+  const saved = await createNamed(vault.vault, entry, `${body}\n`, now.getTime());
+  return { path: saved.path, entry: saved.data, hash: saved.hash };
+}
+
+/**
+ * Saves a `status` entry that sets the project's status (ADR-0025 §3), with `text` as its
+ * body. Throws `VAULT_FILE_NOT_FOUND` if the vault has no such project.
+ */
+export async function setProjectStatus(
+  vault: CaptureVault,
+  project: string,
+  status: ProjectStatus,
+  text: string,
+  now: Date = new Date(),
+): Promise<{ path: string; entry: EntryFrontmatter; hash: string | null }> {
+  const body = text.trim();
+  if (body === "") throw invalid("there is no text to save");
+  if (!vault.projects.some((p) => p.slug === project)) {
+    throw new NgzError("VAULT_FILE_NOT_FOUND", `no project ${project} in the vault`);
+  }
+  const created = occurredTimestamp({ date: localDate(now) }, now);
+  const entry: EntryFrontmatter = {
+    v: 1,
+    id: ulid(now.getTime()),
+    type: "status",
+    project,
+    status,
+    occurred: created,
+    created,
     source: "typed",
     parse: { by: "user", reviewed: true },
   };

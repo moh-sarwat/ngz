@@ -789,6 +789,16 @@ bdi.token {
   margin: 0;
 }
 
+/* The button beside the status line, and the box `s` opens under it (ADR-0025 §3). */
+.project-set-status {
+  margin-inline-start: var(--space-2);
+  font-size: var(--text-small);
+}
+
+.project-card .entry-panel {
+  margin-inline-start: 0;
+}
+
 /* The bar that goes between screens, each button with its keys (ADR-0025 §8). */
 .screen-nav {
   display: flex;

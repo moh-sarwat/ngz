@@ -191,6 +191,7 @@ function Screens({ api }: { api: ApiClient }) {
         />
       ) : (
         <ProjectScreen
+          key={screen.slug}
           api={api}
           slug={screen.slug}
           onEdit={(entry) => setScreen({ kind: "capture", editPath: entry.path })}

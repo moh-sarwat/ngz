@@ -162,6 +162,7 @@ function serveApi(
     "project.add": async (input) => (await vault.vault()).addProject(input),
     "project.list": async () => (await vault.vault()).projectList(),
     "project.view": async ({ slug }) => (await vault.vault()).projectView(slug),
+    "project.setStatus": async (input) => (await vault.vault()).setStatus(input),
     "entry.capture": async ({ text }) => (await vault.vault()).capture(text),
     "entry.preview": async ({ text }) => (await vault.vault()).preview(text),
     "entry.today": async () => (await vault.vault()).today(),

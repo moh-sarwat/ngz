@@ -213,6 +213,18 @@ export const en = {
     gone: "This project isn't in the vault any more. It may have been renamed or moved outside NGZ.",
     /** Before the keys that open the picker. */
     pickAnother: "Pick another with",
+    /** S: set the status, then an optional note (ADR-0025 §3). */
+    setStatus: {
+      /** The button beside the status line; its keys follow. */
+      button: "Set status",
+      label: "Set the status",
+      help: "Press a status's number, or use the arrows and Enter.",
+      /** The note box, after a status is picked. */
+      note: "{{status}}: why? (optional)",
+      placeholder: "Leave it empty to just set the status",
+      /** The note saved when the box is left empty. */
+      fallback: "Status: {{status}}",
+    },
   },
   /** What Ctrl/Cmd+Z took back, or why it couldn't (ADR-0024 §5). */
   undo: {
@@ -225,6 +237,7 @@ export const en = {
     },
     edit: "Edit undone.",
     resolve: "Open again. Its resolution is in the trash.",
+    status: "Status set back. The status entry is in the trash.",
     nothing: "Nothing to undo.",
     failed: {
       VAULT_FILE_CHANGED: "Can't undo: the file changed since, so NGZ left it as it is.",

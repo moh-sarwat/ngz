@@ -2,9 +2,10 @@
 // project's timeline. The card's status line says the status, its note and when it was set,
 // and counts the open loops by type. Next actions, the last decisions and the timeline's days
 // are groups of one shared list, so `j`/`k` go through all of them and every list key works
-// on every row (ADR-0025 §5). Read again whenever the vault changes.
+// on every row (ADR-0025 §5). `s` sets the status (status-panel.tsx). Read again whenever the
+// vault changes.
 import type { ApiOutput, NgzErrorCode, TodayEntry, UiLanguage } from "@ngz/contracts";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "../api/client.js";
 import { ErrorLine, errorCode } from "../error-line.js";
@@ -12,6 +13,8 @@ import { formatLocale } from "../i18n/i18n.js";
 import { EntryList, type ListGroup } from "../lists/entry-list.js";
 import { dateInWords, firstLine } from "../lists/entry-panel.js";
 import { ActionKeys } from "../shortcuts/cheat-sheet.js";
+import { useShortcut } from "../shortcuts/shortcuts.js";
+import { StatusPanel } from "./status-panel.js";
 
 type View = ApiOutput<"project.view">;
 
@@ -82,6 +85,22 @@ export function ProjectScreen({
   useEffect(load, [load]);
   useEffect(() => api.on("vault.changed", load), [api, load]);
 
+  // `s`: the box under the status line. Focus goes back where it was when the box closes.
+  const [settingStatus, setSettingStatus] = useState(false);
+  const focusBefore = useRef<HTMLElement | null>(null);
+  const openStatus = () => {
+    focusBefore.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSettingStatus(true);
+  };
+  const closeStatus = useCallback(() => {
+    setSettingStatus(false);
+    const before = focusBefore.current;
+    focusBefore.current = null;
+    if (before?.isConnected) before.focus();
+  }, []);
+  useShortcut("project.setStatus", openStatus, view !== undefined && !settingStatus);
+
   const groups = useMemo(
     () =>
       view === undefined
@@ -150,8 +169,19 @@ export function ProjectScreen({
                 })}
               </span>
             </>
-          )}
+          )}{" "}
+          <button
+            type="button"
+            className="project-set-status"
+            aria-expanded={settingStatus}
+            onClick={settingStatus ? closeStatus : openStatus}
+          >
+            {t("project.setStatus.button")} <ActionKeys id="project.setStatus" />
+          </button>
         </p>
+        {settingStatus ? (
+          <StatusPanel api={api} slug={project.slug} current={view.status} close={closeStatus} />
+        ) : null}
         <p className="project-loops">
           <span className="visually-hidden">{t("project.loops")}: </span>
           {view.loops.length === 0

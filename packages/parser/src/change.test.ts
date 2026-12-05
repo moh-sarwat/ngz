@@ -7,7 +7,7 @@ import { NgzError } from "@ngz/contracts";
 import { readEntry } from "@ngz/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { captureEntry, loadCaptureVault } from "./capture.js";
-import { changeEntry, readDateText, resolveEntry } from "./change.js";
+import { changeEntry, readDateText, resolveEntry, setProjectStatus } from "./change.js";
 
 const example = join(import.meta.dirname, "../../../examples/vault");
 const captured = new Date(2026, 11, 3, 10, 14, 30); // Thursday 3 December 2026, local time
@@ -177,6 +177,34 @@ describe("resolveEntry", () => {
     expect(await code(resolveEntry(ctx, "entries/2026/12/gone.md", "x", () => true))).toBe(
       "VAULT_FILE_NOT_FOUND",
     );
+  });
+});
+
+describe("setProjectStatus", () => {
+  it("saves a status entry in the project with the note as its body", async () => {
+    const r = await setProjectStatus(
+      await loadCaptureVault(vault),
+      "harbor",
+      "at-risk",
+      "  vendor is late  ",
+      later,
+    );
+    expect(r.entry).toMatchObject({
+      type: "status",
+      project: "harbor",
+      status: "at-risk",
+      source: "typed",
+      parse: { by: "user", reviewed: true },
+    });
+    expect(r.entry.occurred).toBe(r.entry.created);
+    const read = await readEntry(vault, r.path);
+    expect(read.ok && read.file.body).toBe("vendor is late\n");
+  });
+
+  it("refuses a project the vault does not have, and an empty note", async () => {
+    const ctx = await loadCaptureVault(vault);
+    expect(await code(setProjectStatus(ctx, "nowhere", "done", "x"))).toBe("VAULT_FILE_NOT_FOUND");
+    expect(await code(setProjectStatus(ctx, "harbor", "done", "  "))).toBe("VAULT_DATA_INVALID");
   });
 });
 

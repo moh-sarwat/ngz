@@ -148,8 +148,9 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.9a The screen.** `g p` opens a filter list of projects; the status card (status,
         note, date set; open loops counted by type; next actions by due date; last 5
         decisions) and the timeline, as one list; `project.list`, `project.view`.
-  - [ ] **M1.9b Setting the status.** `s` lists the five statuses, then asks for an optional
-        note; saves a `status` entry.
+  - [x] **M1.9b Setting the status.** `s` lists the five statuses, then asks for an optional
+        note; saves a `status` entry (ADR-0025 §10–12: `1`–`5` pick, a visible button,
+        `Ctrl/Cmd+Z` takes it back).
   - [ ] **M1.9c Adding and renaming projects.** Add a project from the picker; one box for
         name and slug, a slug change confirmed and run as `ngz project rename`.
 - [ ] **M1.10 Timeline (`g t`).** All entries by day; filter by project, type, person; switch

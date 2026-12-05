@@ -35,6 +35,7 @@ import {
   readDateText,
   readEntryForEdit,
   resolveEntry,
+  setProjectStatus,
 } from "@ngz/parser";
 
 export interface VaultServiceOptions {
@@ -64,6 +65,12 @@ type UndoStep =
       readonly action: "resolve";
       readonly loop: string;
       readonly resolution: string;
+      readonly hash: string;
+    }
+  | {
+      readonly action: "status";
+      readonly project: string;
+      readonly entry: string;
       readonly hash: string;
     };
 
@@ -369,6 +376,24 @@ export class VaultService {
     return { path: saved.path, entry: saved.entry, changed: saved.changed };
   }
 
+  /** Sets a project's status with a `status` entry: `s` (ADR-0025 §3). Undo takes it back. */
+  async setStatus(
+    input: ApiInput<"project.setStatus">,
+    now?: Date,
+  ): Promise<ApiOutput<"project.setStatus">> {
+    const saved = await setProjectStatus(this.context, input.slug, input.status, input.text, now);
+    if (saved.hash !== null) {
+      this.history.push({
+        action: "status",
+        project: input.slug,
+        entry: saved.path,
+        hash: saved.hash,
+      });
+    }
+    await this.indexSaved([saved.path], "setting a status");
+    return { path: saved.path, entry: saved.entry };
+  }
+
   /** Resolves an open loop with a `resolution` entry: `x` (ADR-0024 §6). */
   async resolve(input: ApiInput<"entry.resolve">, now?: Date): Promise<ApiOutput<"entry.resolve">> {
     const open = this.openIds();
@@ -443,6 +468,10 @@ export class VaultService {
         // Never deleted (CLAUDE.md hard rule 1): the resolution goes to the trash.
         await moveToTrash(vault, step.resolution, { hash: step.hash });
         return [{ action: "resolve", path: step.loop }, [step.resolution]];
+      case "status":
+        // The status entry goes to the trash, so the one before it sets the status again.
+        await moveToTrash(vault, step.entry, { hash: step.hash });
+        return [{ action: "status", project: step.project }, [step.entry]];
     }
   }
 
