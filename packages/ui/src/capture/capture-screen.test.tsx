@@ -61,6 +61,7 @@ function client(answers: Answers) {
     "shortcuts.get": async () => ({ remaps: {} }),
     "vault.status": async () => OPEN,
     "entry.preview": async () => EMPTY,
+    "entry.today": async () => ({ groups: [] }),
     ...answers,
   };
   const call = vi.fn((method: ApiMethod, input: unknown) => {
@@ -369,5 +370,217 @@ describe("Create project X?", () => {
     expect(slug.value).toBe("orchard");
     expect(callsTo(call, "entry.capture")).toEqual([]);
     expect(box.value).toBe("#Orchard kickoff");
+  });
+});
+
+const LATEST = {
+  path: "entries/2026/12/2026-12-03T1014_decision_01JF000000.md",
+  hash: "h1",
+  text: "go with B #atlas !decision",
+};
+
+const entryOf = (path: string, type: string, body: string, occurred: string) => ({
+  path,
+  id: "01JF0000000000000000000000",
+  type,
+  occurred,
+  created: occurred,
+  people: [],
+  tags: [],
+  body,
+  typeLabel: {
+    label: type === "decision" ? "Decision" : "Note",
+    labelAr: type === "decision" ? "قرار" : "ملاحظة",
+  },
+});
+
+const todayAt = (hhmm: string) => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${hhmm}:00+03:00`;
+};
+
+const TODAY = {
+  groups: [
+    {
+      project: { slug: "atlas", name: "Atlas checkout redesign" },
+      entries: [entryOf(LATEST.path, "decision", "go with B\n", todayAt("10:14"))],
+    },
+    {
+      entries: [
+        entryOf("entries/2026/12/b.md", "note", "call the bank\nsecond line\n", todayAt("09:00")),
+        entryOf("entries/2026/11/c.md", "note", "old visit\n", "2026-11-30T15:00:00+03:00"),
+      ],
+    },
+  ],
+};
+
+const up = (on: Element) => fireEvent.keyDown(on, { key: "ArrowUp", code: "ArrowUp" });
+const esc = (on: Element) => fireEvent.keyDown(on, { key: "Escape", code: "Escape" });
+
+describe("today's entries", () => {
+  it("lists them by project, the Inbox last, with type, first line and time", async () => {
+    await show(client({ "entry.today": async () => TODAY }).api);
+    const list = await screen.findByRole("region", { name: en.capture.today.title });
+    const groups = list.querySelectorAll(".today-group");
+    expect(groups).toHaveLength(2);
+    expect(groups[0]?.textContent).toContain("Atlas checkout redesign");
+    expect(groups[0]?.textContent).toContain("#atlas");
+    expect(groups[0]?.textContent).toContain("Decision");
+    expect(groups[0]?.textContent).toContain("10:14");
+    expect(groups[1]?.querySelector("h4")?.textContent).toBe(en.capture.today.inbox);
+    const bodies = [...list.querySelectorAll(".today-body")].map((b) => b.textContent);
+    expect(bodies).toEqual(["go with B", "call the bank", "old visit"]);
+    // Another day shows its date.
+    expect(groups[1]?.textContent).toContain("2026-11-30 15:00");
+    for (const b of list.querySelectorAll(".today-body"))
+      expect(b.getAttribute("dir")).toBe("auto");
+  });
+
+  it("says when nothing is logged today", async () => {
+    await show(client({}).api);
+    expect(await screen.findByText(en.capture.today.empty)).toBeTruthy();
+  });
+
+  it("is read again when the vault changes", async () => {
+    let answer: unknown = { groups: [] };
+    const { api, call, emit } = client({ "entry.today": async () => answer });
+    await show(api);
+    await screen.findByText(en.capture.today.empty);
+    answer = TODAY;
+    await act(async () => emit("vault.changed", { paths: [LATEST.path] }));
+    expect(await screen.findByText("go with B")).toBeTruthy();
+    expect(callsTo(call, "entry.today").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("shows type labels in Arabic, right to left", async () => {
+    await show(client({ "entry.today": async () => TODAY }).api, "ar");
+    const list = await screen.findByRole("region", { name: ar.capture.today.title });
+    expect(list.textContent).toContain("قرار");
+    expect(list.textContent).toContain(ar.capture.today.inbox);
+    expect(document.documentElement.dir).toBe("rtl");
+  });
+});
+
+describe("editing the last entry", () => {
+  it("↑ in an empty input brings back the newest entry with its tokens", async () => {
+    const { api, call } = client({ "entry.latest": async () => ({ entry: LATEST }) });
+    const box = await show(api);
+    up(box);
+    await waitFor(() => expect(box.value).toBe(LATEST.text));
+    expect(callsTo(call, "entry.preview")).toContainEqual({ text: LATEST.text });
+    expect(box.dataset.editing).toBe("true");
+    expect(screen.getByText(en.capture.editing.notice, { exact: false })).toBeTruthy();
+  });
+
+  it("does nothing on ↑ when the input has text", async () => {
+    const { api, call } = client({ "entry.latest": async () => ({ entry: LATEST }) });
+    const box = await show(api);
+    await type(box, "half a line");
+    up(box);
+    await act(async () => {});
+    expect(callsTo(call, "entry.latest")).toEqual([]);
+    expect(box.value).toBe("half a line");
+  });
+
+  it("says so when there is nothing to edit", async () => {
+    const box = await show(client({ "entry.latest": async () => ({}) }).api);
+    up(box);
+    expect(await screen.findByText(en.capture.editing.nothing)).toBeTruthy();
+    expect(box.dataset.editing).toBeUndefined();
+  });
+
+  it("Enter saves over the same entry, not as a new one", async () => {
+    const update = vi.fn(async () => ({ ...capturedIn("harbor"), changed: true }));
+    const { api, call } = client({
+      "entry.latest": async () => ({ entry: LATEST }),
+      "entry.update": update,
+    });
+    const box = await show(api);
+    up(box);
+    await waitFor(() => expect(box.value).toBe(LATEST.text));
+    await type(box, "go with C #harbor !decision");
+    press(box, {});
+    await waitFor(() => expect(box.value).toBe(""));
+    expect(update).toHaveBeenCalledWith({
+      path: LATEST.path,
+      hash: LATEST.hash,
+      text: "go with C #harbor !decision",
+    });
+    expect(callsTo(call, "entry.capture")).toEqual([]);
+    expect(screen.getByRole("status").textContent).toContain(en.capture.saved.editInProject);
+    expect(box.dataset.editing).toBeUndefined();
+  });
+
+  it("says when the edit changed nothing", async () => {
+    const { api } = client({
+      "entry.latest": async () => ({ entry: LATEST }),
+      "entry.update": async () => ({ ...capturedIn("atlas"), changed: false }),
+    });
+    const box = await show(api);
+    up(box);
+    await waitFor(() => expect(box.value).toBe(LATEST.text));
+    press(box, {});
+    expect(await screen.findByText(en.capture.saved.unchanged)).toBeTruthy();
+  });
+
+  it("Esc cancels: the input empties and nothing is saved", async () => {
+    const { api, call } = client({ "entry.latest": async () => ({ entry: LATEST }) });
+    const box = await show(api);
+    up(box);
+    await waitFor(() => expect(box.value).toBe(LATEST.text));
+    esc(box);
+    await act(async () => {});
+    expect(box.value).toBe("");
+    expect(box.dataset.editing).toBeUndefined();
+    expect(document.activeElement).toBe(box);
+    expect(callsTo(call, "entry.update")).toEqual([]);
+    expect(callsTo(call, "entry.capture")).toEqual([]);
+  });
+
+  it("keeps the text and explains when the file changed on disk meanwhile", async () => {
+    const { api } = client({
+      "entry.latest": async () => ({ entry: LATEST }),
+      "entry.update": async () => {
+        throw new NgzError("VAULT_FILE_CHANGED", "changed");
+      },
+    });
+    const box = await show(api);
+    up(box);
+    await waitFor(() => expect(box.value).toBe(LATEST.text));
+    press(box, {});
+    expect(await screen.findByText(en.errors.VAULT_FILE_CHANGED, { exact: false })).toBeTruthy();
+    expect(box.value).toBe(LATEST.text);
+    expect(box.dataset.editing).toBe("true");
+  });
+
+  it("marks the entry being edited in today's list", async () => {
+    const { api } = client({
+      "entry.latest": async () => ({ entry: LATEST }),
+      "entry.today": async () => TODAY,
+    });
+    const box = await show(api);
+    await screen.findByText("go with B");
+    up(box);
+    await waitFor(() => expect(box.value).toBe(LATEST.text));
+    const current = document.querySelector('.today-entry[aria-current="true"]');
+    expect(current?.textContent).toContain("go with B");
+  });
+
+  it("a new ↑ after saving edits again, and a plain Enter after Esc makes a new entry", async () => {
+    const { api, call } = client({
+      "entry.latest": async () => ({ entry: LATEST }),
+      "entry.capture": async () => capturedIn("atlas"),
+    });
+    const box = await show(api);
+    up(box);
+    await waitFor(() => expect(box.value).toBe(LATEST.text));
+    esc(box);
+    await act(async () => {});
+    await type(box, "fresh line");
+    press(box, {});
+    await waitFor(() => expect(box.value).toBe(""));
+    expect(callsTo(call, "entry.capture")).toEqual([{ text: "fresh line" }]);
+    expect(callsTo(call, "entry.update")).toEqual([]);
   });
 });

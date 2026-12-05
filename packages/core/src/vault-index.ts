@@ -27,10 +27,13 @@ import {
 import Database from "better-sqlite3";
 import { z } from "zod";
 import {
+  type DayQuery,
   type EntriesQuery,
   type OpenLoopsQuery,
+  queryDayEntries,
   queryEntries,
   queryInbox,
+  queryNewestEntry,
   queryOpenLoops,
   queryProjectStates,
 } from "./derived-state.js";
@@ -50,7 +53,7 @@ import { compare, listMarkdown, mapLimit, markdownKind } from "./vault-files.js"
 import { resolveInVault } from "./vault-path.js";
 
 /** Bump when the schema changes: an index with another version is rebuilt from the vault. */
-export const INDEX_SCHEMA_VERSION = 4;
+export const INDEX_SCHEMA_VERSION = 5;
 
 const SCHEMA = `
 CREATE TABLE entries (
@@ -61,6 +64,7 @@ CREATE TABLE entries (
   occurred TEXT NOT NULL,
   occurred_ms INTEGER NOT NULL,
   created TEXT NOT NULL,
+  created_ms INTEGER NOT NULL,
   edited TEXT,
   people TEXT NOT NULL,
   owner TEXT,
@@ -76,6 +80,7 @@ CREATE TABLE entries (
 CREATE INDEX entries_id ON entries (id);
 CREATE INDEX entries_project ON entries (project, occurred_ms);
 CREATE INDEX entries_occurred ON entries (occurred_ms);
+CREATE INDEX entries_created ON entries (created_ms);
 CREATE INDEX entries_resolves ON entries (resolves);
 CREATE TABLE projects (
   path TEXT PRIMARY KEY,
@@ -192,7 +197,7 @@ export class VaultIndex {
     this.insert = {
       entry: db.prepare(
         `INSERT INTO entries VALUES (
-          @path, @id, @type, @project, @occurred, @occurredMs, @created, @edited, @people,
+          @path, @id, @type, @project, @occurred, @occurredMs, @created, @createdMs, @edited, @people,
           @owner, @due, @resolves, @meeting, @status, @tags, @source, @body, @hash)`,
       ),
       project: db.prepare("INSERT INTO projects VALUES (?, ?, ?, ?, ?, ?, ?, ?)"),
@@ -379,6 +384,16 @@ export class VaultIndex {
     return queryInbox(this.db);
   }
 
+  /** Entries logged or happened in the span, newest logged first. */
+  dayEntries(query: DayQuery): EntrySummary[] {
+    return queryDayEntries(this.db, query);
+  }
+
+  /** The entry with the latest `created`, or undefined when there is none. */
+  newestEntry(): EntrySummary | undefined {
+    return queryNewestEntry(this.db);
+  }
+
   close(): void {
     this.db.close();
   }
@@ -544,6 +559,7 @@ export class VaultIndex {
       occurred: data.occurred,
       occurredMs: Date.parse(data.occurred),
       created: data.created,
+      createdMs: Date.parse(data.created),
       edited: data.edited ?? null,
       people: JSON.stringify(data.people ?? []),
       owner: data.owner ?? null,

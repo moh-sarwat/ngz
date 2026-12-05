@@ -256,3 +256,72 @@ describe("inbox", () => {
     expect(loopIds("harbor")).toEqual([id(1)]);
   });
 });
+
+describe("a day's entries", () => {
+  // 2026-12-20 in UTC+3: from 2026-12-19T21:00Z up to 2026-12-20T21:00Z.
+  const day = {
+    start: Date.parse("2026-12-20T00:00:00+03:00"),
+    end: Date.parse("2026-12-21T00:00:00+03:00"),
+  };
+  const dayIds = () => index.dayEntries(day).map((e) => e.id);
+
+  it("lists entries logged that day or that happened that day, newest logged first", async () => {
+    expect(dayIds()).toEqual([]);
+    await add(1, { occurred: "2026-12-20T09:00:00+03:00", created: "2026-12-20T09:00:00+03:00" });
+    // Logged that day about an earlier day.
+    await add(2, { occurred: "2026-12-01T09:00:00+03:00", created: "2026-12-20T10:00:00+03:00" });
+    // Logged earlier about that day.
+    await add(3, { occurred: "2026-12-20T15:00:00+03:00", created: "2026-12-18T10:00:00+03:00" });
+    // Neither.
+    await add(4, { occurred: "2026-12-19T23:59:00+03:00", created: "2026-12-21T00:00:00+03:00" });
+    expect(dayIds()).toEqual([id(2), id(1), id(3)]);
+  });
+
+  it("compares moments, whatever the UTC offset", async () => {
+    // 22:30Z on the 19th is 01:30 on the 20th in UTC+3: inside the day.
+    await add(1, { occurred: "2026-12-19T22:30:00Z", created: "2026-12-19T22:30:00Z" });
+    // 20:30Z on the 19th is 23:30 on the 19th in UTC+3: outside.
+    await add(2, { occurred: "2026-12-19T20:30:00Z", created: "2026-12-19T20:30:00Z" });
+    expect(dayIds()).toEqual([id(1)]);
+  });
+
+  it("carries created on each summary", async () => {
+    await add(1, { occurred: "2026-12-01T09:00:00+03:00", created: "2026-12-20T10:00:00+03:00" });
+    expect(index.dayEntries(day)[0]?.created).toBe("2026-12-20T10:00:00+03:00");
+  });
+});
+
+describe("the newest entry", () => {
+  it("is the latest logged, not the latest happened", async () => {
+    await add(1, { occurred: "2030-01-01T09:00:00Z", created: "2026-12-20T09:00:00Z" });
+    await add(2, { occurred: "2026-01-01T09:00:00Z", created: "2026-12-20T10:00:00Z" });
+    expect(index.newestEntry()?.id).toBe(id(2));
+  });
+
+  it("breaks a tie on created by the later id", async () => {
+    const at = "2026-12-20T09:00:00Z";
+    await add(2, { occurred: at, created: at });
+    await add(1, { occurred: at, created: at });
+    expect(index.newestEntry()?.id).toBe(id(2));
+  });
+
+  it("goes back to the one before when the newest is trashed, and is undefined with none", async () => {
+    const path = await add(1, {
+      created: "2027-01-01T09:00:00Z",
+      occurred: "2027-01-01T09:00:00Z",
+    });
+    expect(index.newestEntry()?.id).toBe(id(1));
+    const moved = await moveToTrash(vault, path);
+    await index.update([moved.from, moved.to]);
+    expect(index.newestEntry()?.id).not.toBe(id(1));
+
+    const empty = join(root, "empty");
+    await mkdir(empty);
+    const none = VaultIndex.open(empty);
+    try {
+      expect(none.newestEntry()).toBeUndefined();
+    } finally {
+      none.close();
+    }
+  });
+});

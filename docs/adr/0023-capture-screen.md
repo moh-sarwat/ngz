@@ -60,3 +60,37 @@ The bridge gains `entry.preview`; M1.7b adds the calls for today's entries and f
 the newest entry. The registry gains `entry.createProject`, so `docs/SHORTCUTS.md` changes.
 The project offer depends on the tokenizer telling an unknown name from an ambiguous one,
 so a project or type token that matches more than one name is now marked `ambiguous`.
+
+## Addendum: today's list and editing (M1.7b)
+
+- Status: accepted (Mohamed, 2026-12-05: questions answered at the start of M1.7b)
+
+1. **Today's list holds entries logged today or that happened today** (Mohamed), by local
+   time on the computer. A line typed now with `^yesterday` shows, which confirms the save, and
+   so does one logged last week with `^today`. It is grouped by project: the project with the
+   newest logged entry first, the Inbox last, newest logged first in each group. An entry from
+   another day shows its date beside the time. The list is read again on `vault.changed`, on
+   `vault.switched`, and when the date changes.
+2. **Saving an edit confirms every field** (Mohamed). The edited text shows every field as a
+   token and a chip, so `Enter` sets `parse: {by: user, reviewed: true}`. Fields the rules found
+   no longer wait for the Review queue (M3). Text saved as it was rebuilt changes nothing when
+   the entry was already reviewed, or was written without `parse`. When it was not reviewed,
+   only `parse` changes and `edited` is not set. `edited` is set only when a field or the body
+   changes.
+3. **How the text is rebuilt:** the body, then `#project !type @people ^when due: +tags` on
+   its last line. People already `@mentioned` in the body are not repeated. `^` is written only
+   when `occurred` is not `created`, with the clock time only when it differs from the time the
+   entry was logged. Left as rebuilt, `^` keeps `occurred` to the second. Removed, `occurred`
+   goes back to `created`. A system type (`status`, `resolution`) is not written and cannot be
+   changed by an edit, since it comes with fields the capture input does not set.
+4. **The edit saves over the same file.** The id, `created`, `source`, unknown keys and the file
+   name stay. The name is cosmetic (VAULT_FORMAT §3), so no file is moved even when the type or
+   date changes. The edit carries the hash read by `entry.latest`. A file changed on disk since
+   then is not overwritten (`VAULT_FILE_CHANGED`), and the text stays in the input.
+5. **`Esc` while editing cancels the edit**, through the existing `input.leave` action, as it
+   cancels the slug question. No new key, and its label now says so. `Alt+Enter` while editing
+   creates the project, then saves the edit into it.
+
+New bridge calls: `entry.today`, `entry.latest`, `entry.update` (its path must be under
+`entries/`). The index gains a `created_ms` column (index schema 5, rebuilt from the vault on
+first open; the vault format is unchanged), and `EntrySummary` gains `created`.

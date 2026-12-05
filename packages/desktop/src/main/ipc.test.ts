@@ -21,6 +21,11 @@ function setup(run: ApiHandlers["app.info"] = () => info) {
       throw new NgzError("VAULT_NOT_OPEN", "no vault is open");
     }),
     "entry.preview": vi.fn(() => ({ people: [], tags: [], hints: [] })),
+    "entry.today": vi.fn(() => ({ groups: [] })),
+    "entry.latest": vi.fn(() => ({})),
+    "entry.update": vi.fn(() => {
+      throw new NgzError("VAULT_FILE_CHANGED", "changed");
+    }),
   };
   const log = vi.fn<CallContext["log"]>();
   const context: CallContext = { senderUrl: APP_ENTRY_URL, origin: APP_ORIGIN, log };
@@ -104,6 +109,21 @@ describe("handleCall", () => {
     expect(await handleCall(handlers, "entry.preview", { text: "" }, context)).toEqual({
       ok: true,
       value: { people: [], tags: [], hints: [] },
+    });
+  });
+
+  it("refuses an edit to a path outside entries/ without calling the handler", async () => {
+    const { handlers, context } = setup();
+    for (const path of ["ngz.yaml", "entries/../ngz.yaml.md", "projects/atlas.md"]) {
+      const input = { path, hash: "h", text: "x" };
+      const result = await handleCall(handlers, "entry.update", input, context);
+      expect(result).toMatchObject({ ok: false, error: { code: "API_INPUT_INVALID" } });
+    }
+    expect(handlers["entry.update"]).not.toHaveBeenCalled();
+    const ok = { path: "entries/2026/12/x.md", hash: "h", text: "x" };
+    expect(await handleCall(handlers, "entry.update", ok, context)).toMatchObject({
+      ok: false,
+      error: { code: "VAULT_FILE_CHANGED" },
     });
   });
 

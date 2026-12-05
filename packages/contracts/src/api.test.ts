@@ -45,3 +45,28 @@ describe("ApiResult", () => {
     expect(ApiResult.safeParse({ ok: true, value: 1, stack: "..." }).success).toBe(false);
   });
 });
+
+describe("entry.update", () => {
+  const input = apiCalls["entry.update"].input;
+  const ok = { path: "entries/2026/12/2026-12-03T1014_note_01JF000000.md", hash: "abc", text: "x" };
+
+  it("accepts an entry path inside the vault", () => {
+    expect(input.safeParse(ok).success).toBe(true);
+  });
+
+  it.each([
+    "projects/atlas.md",
+    "entries/../ngz.yaml.md",
+    "entries/2026/./x.md",
+    "/entries/x.md",
+    "entries\\2026\\x.md",
+    "C:/entries/x.md",
+    "entries/x.txt",
+  ])("refuses %s", (path) => {
+    expect(input.safeParse({ ...ok, path }).success).toBe(false);
+  });
+
+  it("refuses text with nothing but spaces", () => {
+    expect(input.safeParse({ ...ok, text: " \n " }).success).toBe(false);
+  });
+});

@@ -3,7 +3,14 @@
 // renderer validates outputs and event payloads, so both ends check what crosses the bridge.
 import { z } from "zod";
 import { UiLanguage } from "./app-settings.js";
-import { CaptureHint, CapturePreview, CaptureWarning } from "./capture.js";
+import {
+  CaptureHint,
+  CapturePreview,
+  CaptureWarning,
+  EntryForEdit,
+  EntryPath,
+  TodayGroup,
+} from "./capture.js";
 import { EntryFrontmatter } from "./entry.js";
 import { NgzErrorCode } from "./errors.js";
 import { Handle, Slug } from "./primitives.js";
@@ -118,6 +125,44 @@ export const apiCalls = {
   "entry.preview": {
     input: z.strictObject({ text: z.string().max(100_000) }),
     output: CapturePreview,
+  },
+  /**
+   * Today's entries, by local time on this computer: those logged today and those that
+   * happened today (ADR-0023 addendum). Grouped by project, the project with the newest
+   * entry first, the Inbox last; newest logged first in each group.
+   */
+  "entry.today": {
+    input: z.strictObject({}),
+    output: z.strictObject({ groups: z.array(TodayGroup) }),
+  },
+  /**
+   * The entry with the latest `created`, wherever it came from, as text to edit (ADR-0023
+   * §4). `entry` is absent when the vault has no entries.
+   */
+  "entry.latest": {
+    input: z.strictObject({}),
+    output: z.strictObject({ entry: EntryForEdit.optional() }),
+  },
+  /**
+   * Saves text over an entry read with `entry.latest`, keeping its id, `created`, `source`
+   * and file. `VAULT_FILE_CHANGED` if the file changed since it was read: nothing is written.
+   * Saving confirms every field. `changed` is false when the text gave back the entry as it
+   * was, so the file was left alone.
+   */
+  "entry.update": {
+    input: z.strictObject({
+      path: EntryPath,
+      hash: z.string().min(1).nullable(),
+      text: z.string().refine((t) => t.trim() !== "", "there is no text to save"),
+    }),
+    output: z.strictObject({
+      path: z.string().min(1),
+      entry: EntryFrontmatter,
+      changed: z.boolean(),
+      hints: z.array(CaptureHint),
+      warnings: z.array(CaptureWarning),
+      peopleAdded: z.array(Handle),
+    }),
   },
 } as const;
 
