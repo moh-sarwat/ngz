@@ -121,12 +121,20 @@ test("Enter opens an entry in place; the rows below make room; Esc folds it", as
     "seeded entry 0 with more to say\nthe second line\nand a third",
   );
   await expect(first.locator(".entry-details-fields")).toContainText("Logged");
-  const open = await first.boundingBox();
   const index = Number(await first.getAttribute("data-index"));
-  const next = await win.locator(`.entry-list > li[data-index="${index + 1}"]`).boundingBox();
-  expect(open && closed && open.height > closed.height).toBe(true);
-  // The next row starts below the opened one: nothing overlaps.
-  expect(open && next && next.y >= open.y + open.height - 1).toBe(true);
+  const nextRow = win.locator(`.entry-list > li[data-index="${index + 1}"]`);
+  // The list measures the opened row after it grows, then moves the rows below: on a slow
+  // runner that takes a frame or two after the text shows, so the check waits for it.
+  await expect
+    .poll(async () => {
+      const open = await first.boundingBox();
+      const next = await nextRow.boundingBox();
+      if (open === null || closed === null || next === null) return "not laid out";
+      if (open.height <= closed.height) return "not taller";
+      // The next row starts below the opened one: nothing overlaps.
+      return next.y >= open.y + open.height - 1 ? "ok" : "overlaps";
+    })
+    .toBe("ok");
   await win.screenshot({ path: test.info().outputPath("entry-opened.png") });
   await win.keyboard.press("Escape");
   await expect(first.locator(".entry-details")).toHaveCount(0);
