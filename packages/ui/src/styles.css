@@ -1024,3 +1024,21 @@ bdi.entry-row-project {
 .problem-detail .error-code {
   overflow-wrap: anywhere;
 }
+
+/* The command palette (Ctrl/Cmd+K, ADR-0028 §4): the picker's box, taller, rows in groups. */
+.palette .entry-panel-options {
+  max-block-size: 360px;
+}
+
+.palette-group {
+  padding-block: var(--space-2) var(--space-1);
+  padding-inline: var(--space-2);
+  font-size: var(--text-small);
+  line-height: var(--line-small);
+  font-weight: var(--weight-strong);
+  color: var(--text-muted);
+}
+
+.palette-keys {
+  margin-inline-start: auto;
+}

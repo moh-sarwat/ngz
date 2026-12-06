@@ -108,10 +108,11 @@ export const apiCalls = {
   },
   /**
    * The projects `g p` offers (ADR-0025 §1): those not archived, the one with the newest
-   * logged entry first, then those with no entries by name.
+   * logged entry first, then those with no entries by name. With `includeArchived` (the
+   * palette, ADR-0028 §4) the archived ones follow, in the same order, marked `archived`.
    */
   "project.list": {
-    input: z.strictObject({}),
+    input: z.strictObject({ includeArchived: z.boolean().optional() }),
     output: z.strictObject({ projects: z.array(ProjectListItem) }),
   },
   /**

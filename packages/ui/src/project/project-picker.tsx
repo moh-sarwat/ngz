@@ -29,10 +29,13 @@ export function ProjectPicker({
   api,
   onPick,
   onClose,
+  startAdding = false,
 }: {
   api: ApiClient;
   onPick: (slug: string) => void;
   onClose: () => void;
+  /** Open on the new-project form: the palette's "New project" (ADR-0028 §4). */
+  startAdding?: boolean;
 }) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -41,7 +44,7 @@ export function ProjectPicker({
   const [projects, setProjects] = useState<readonly ProjectListItem[]>();
   const [filter, setFilter] = useState("");
   const [index, setIndex] = useState(0);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startAdding);
 
   useEffect(() => {
     let live = true;

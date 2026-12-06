@@ -5,7 +5,7 @@ import { TodayEntry } from "./capture.js";
 import { DerivedStatus } from "./derived.js";
 import { Slug, Timestamp } from "./primitives.js";
 
-/** A project the `g p` picker offers: one not archived. */
+/** A project the `g p` picker offers (one not archived), or the palette (archived ones too). */
 export const ProjectListItem = z.strictObject({
   slug: Slug,
   name: z.string().min(1),
@@ -14,6 +14,8 @@ export const ProjectListItem = z.strictObject({
   status: DerivedStatus,
   /** When its newest entry was logged; absent when it has none. */
   lastLogged: Timestamp.optional(),
+  /** Present, and true, only for an archived project (listed only when asked for). */
+  archived: z.literal(true).optional(),
 });
 export type ProjectListItem = z.infer<typeof ProjectListItem>;
 

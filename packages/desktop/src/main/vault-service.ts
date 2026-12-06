@@ -191,14 +191,19 @@ export class VaultService {
 
   /**
    * The projects `g p` offers (ADR-0025 §1): not archived, the newest logged first, then
-   * those with no entries by name.
+   * those with no entries by name. With `includeArchived` (the palette, ADR-0028 §4) the
+   * archived ones follow in the same order, marked.
    */
-  projectList(): ApiOutput<"project.list"> {
+  projectList({
+    includeArchived = false,
+  }: {
+    includeArchived?: boolean | undefined;
+  } = {}): ApiOutput<"project.list"> {
     const status = new Map(this.index.projectStates().map((p) => [p.slug, p.status]));
     const lastLogged = this.index.lastLogged();
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
     const projects = this.context.projects
-      .filter((p) => p.archived !== true)
+      .filter((p) => includeArchived || p.archived !== true)
       .map((p) => {
         const logged = lastLogged.get(p.slug);
         return {
@@ -207,9 +212,11 @@ export class VaultService {
           aliases: p.aliases ?? [],
           status: status.get(p.slug) ?? ("unset" as const),
           ...(logged === undefined ? {} : { lastLogged: logged }),
+          ...(p.archived === true ? { archived: true as const } : {}),
         };
       })
       .sort((a, b) => {
+        if ((a.archived === true) !== (b.archived === true)) return a.archived === true ? 1 : -1;
         if (a.lastLogged === undefined || b.lastLogged === undefined) {
           if (a.lastLogged !== b.lastLogged) return a.lastLogged === undefined ? 1 : -1;
           return byName(a, b);

@@ -1,7 +1,7 @@
 // The app's root. With no vault open it shows the first run (ADR-0022); with one, the capture
 // screen (ADR-0023), a project's (ADR-0025), the timeline (ADR-0026), search, the Inbox or
 // Problems (ADR-0028) under a header with the app's version, which
-// says what failed, with the error code. Every string comes from i18next (CLAUDE.md hard rule 7). The shortcut
+// says what failed, with the error code. `Ctrl/Cmd+K` opens the command palette over any of them. Every string comes from i18next (CLAUDE.md hard rule 7). The shortcut
 // provider wraps everything, so every screen can handle keys (ADR-0021); `?` opens the
 // cheat sheet over the page.
 import type { ShortcutBinding, ShortcutRemapWarning } from "@ngz/contracts";
@@ -14,6 +14,8 @@ import { FirstRun } from "./first-run/first-run.js";
 import { switchLanguage } from "./i18n/i18n.js";
 import { InboxScreen } from "./inbox/inbox-screen.js";
 import { Undo } from "./lists/undo.js";
+import { OpenBoxProvider } from "./open-box.js";
+import { Palette } from "./palette/palette.js";
 import { ProblemsScreen } from "./problems/problems-screen.js";
 import { ProjectPicker } from "./project/project-picker.js";
 import { ProjectScreen } from "./project/project-screen.js";
@@ -81,7 +83,14 @@ function Shell({
   } else if (api === undefined || status?.state === "open" || status?.state === "unknown") {
     // Without a bridge, Home says so; with a vault open (or a status that can't be read) it
     // is the app.
-    page = <Home api={api} warnings={warnings} vaultOpen={status?.state === "open"} />;
+    page = (
+      <Home
+        api={api}
+        warnings={warnings}
+        vaultOpen={status?.state === "open"}
+        sheetOpen={sheetOpen}
+      />
+    );
   }
   return (
     <>
@@ -112,10 +121,13 @@ function Home({
   api,
   warnings,
   vaultOpen,
+  sheetOpen,
 }: {
   api: ApiClient | undefined;
   warnings: readonly ShortcutRemapWarning[];
   vaultOpen: boolean;
+  /** The cheat sheet is over the page: the palette can't open behind it. */
+  sheetOpen: boolean;
 }) {
   const { t } = useTranslation();
   const [line, setLine] = useState<AppInfoLine>();
@@ -141,7 +153,7 @@ function Home({
         </p>
       ) : null}
       {warnings.length > 0 ? <RemapWarnings warnings={warnings} /> : null}
-      {api !== undefined && vaultOpen ? <Screens api={api} /> : null}
+      {api !== undefined && vaultOpen ? <Screens api={api} sheetOpen={sheetOpen} /> : null}
     </>
   );
 }
@@ -164,12 +176,14 @@ type Screen =
  * (ADR-0028), `g i` to the Inbox and `g x` to Problems (ADR-0028 §2, §3). The top bar
  * counts the Inbox while entries wait there, and shows Problems only while there are any.
  * Text typed and not saved in the capture input, the timeline's order and filter,
- * and the search text are kept while another screen is shown.
+ * and the search text are kept while another screen is shown. `Ctrl/Cmd+K` opens the palette
+ * (ADR-0028 §4), and closes it again.
  */
-function Screens({ api }: { api: ApiClient }) {
+function Screens({ api, sheetOpen }: { api: ApiClient; sheetOpen: boolean }) {
   const { t } = useTranslation();
   const [screen, setScreen] = useState<Screen>({ kind: "capture" });
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<false | "find" | "add">(false);
+  const [palette, setPalette] = useState(false);
   const [order, setOrder] = useState<TimelineOrder>("happened");
   const [filter, setFilter] = useState("");
   const [query, setQuery] = useState("");
@@ -184,7 +198,22 @@ function Screens({ api }: { api: ApiClient }) {
       }),
     [api],
   );
-  useShortcut("go.project", () => setPicking(true), !picking);
+  // Always handled, so the palette lists it even when it opens over the picker; with the
+  // picker already open, `g p` leaves it as it is.
+  useShortcut("go.project", () => setPicking((p) => (p === false ? "find" : p)));
+  // Boxes open on the screen (an entry's, the status box, a project form): the palette waits
+  // until they close, so nothing typed in them is lost (ADR-0028 §19).
+  const openBoxes = useRef(0);
+  const togglePalette = () => {
+    if (palette) {
+      setPalette(false);
+      return;
+    }
+    if (openBoxes.current > 0) return;
+    setPicking(false);
+    setPalette(true);
+  };
+  useShortcut("palette.open", togglePalette, !sheetOpen);
   // On the capture screen, `g c` is its own: it puts the cursor in the input.
   useShortcut("go.capture", () => setScreen({ kind: "capture" }), screen.kind !== "capture");
   useShortcut("go.timeline", () => setScreen({ kind: "timeline" }), screen.kind !== "timeline");
@@ -196,106 +225,124 @@ function Screens({ api }: { api: ApiClient }) {
   const edit = (entry: { path: string }) => setScreen({ kind: "capture", editPath: entry.path });
   return (
     <Undo api={api}>
-      {/* Every screen shows the way to the others, with their keys (ADR-0025 §8). */}
-      <nav className="screen-nav" aria-label={t("nav.label")}>
-        <button
-          type="button"
-          aria-current={screen.kind === "capture" ? "page" : undefined}
-          onClick={() => setScreen({ kind: "capture" })}
-        >
-          {t("nav.capture")} <ActionKeys id="go.capture" />
-        </button>
-        <button
-          type="button"
-          aria-current={screen.kind === "project" ? "page" : undefined}
-          onClick={() => setPicking(true)}
-        >
-          {t("nav.projects")} <ActionKeys id="go.project" />
-        </button>
-        <button
-          type="button"
-          aria-current={screen.kind === "timeline" ? "page" : undefined}
-          onClick={() => setScreen({ kind: "timeline" })}
-        >
-          {t("nav.timeline")} <ActionKeys id="go.timeline" />
-        </button>
-        <button
-          type="button"
-          aria-current={screen.kind === "search" ? "page" : undefined}
-          onClick={() => setScreen({ kind: "search" })}
-        >
-          {t("nav.search")} <ActionKeys id="search.open" />
-        </button>
-        <button
-          type="button"
-          aria-current={screen.kind === "inbox" ? "page" : undefined}
-          onClick={() => setScreen({ kind: "inbox" })}
-        >
-          {t("nav.inbox")}
-          {counts.inbox > 0 ? (
-            <>
-              {" "}
-              <span className="nav-count">{t("nav.inboxCount", { n: counts.inbox })}</span>
-            </>
-          ) : null}{" "}
-          <ActionKeys id="go.inbox" />
-        </button>
-        {counts.problems > 0 || screen.kind === "problems" ? (
+      <OpenBoxProvider count={openBoxes}>
+        {/* Every screen shows the way to the others, with their keys (ADR-0025 §8). */}
+        <nav className="screen-nav" aria-label={t("nav.label")}>
+          <button type="button" onClick={togglePalette}>
+            {t("nav.palette")} <ActionKeys id="palette.open" />
+          </button>
           <button
             type="button"
-            className={counts.problems > 0 ? "nav-warning" : undefined}
-            aria-current={screen.kind === "problems" ? "page" : undefined}
-            onClick={() => setScreen({ kind: "problems" })}
+            aria-current={screen.kind === "capture" ? "page" : undefined}
+            onClick={() => setScreen({ kind: "capture" })}
           >
-            {t("nav.problems")} {counts.problems} <ActionKeys id="go.problems" />
+            {t("nav.capture")} <ActionKeys id="go.capture" />
           </button>
+          <button
+            type="button"
+            aria-current={screen.kind === "project" ? "page" : undefined}
+            onClick={() => setPicking("find")}
+          >
+            {t("nav.projects")} <ActionKeys id="go.project" />
+          </button>
+          <button
+            type="button"
+            aria-current={screen.kind === "timeline" ? "page" : undefined}
+            onClick={() => setScreen({ kind: "timeline" })}
+          >
+            {t("nav.timeline")} <ActionKeys id="go.timeline" />
+          </button>
+          <button
+            type="button"
+            aria-current={screen.kind === "search" ? "page" : undefined}
+            onClick={() => setScreen({ kind: "search" })}
+          >
+            {t("nav.search")} <ActionKeys id="search.open" />
+          </button>
+          <button
+            type="button"
+            aria-current={screen.kind === "inbox" ? "page" : undefined}
+            onClick={() => setScreen({ kind: "inbox" })}
+          >
+            {t("nav.inbox")}
+            {counts.inbox > 0 ? (
+              <>
+                {" "}
+                <span className="nav-count">{t("nav.inboxCount", { n: counts.inbox })}</span>
+              </>
+            ) : null}{" "}
+            <ActionKeys id="go.inbox" />
+          </button>
+          {counts.problems > 0 || screen.kind === "problems" ? (
+            <button
+              type="button"
+              className={counts.problems > 0 ? "nav-warning" : undefined}
+              aria-current={screen.kind === "problems" ? "page" : undefined}
+              onClick={() => setScreen({ kind: "problems" })}
+            >
+              {t("nav.problems")} {counts.problems} <ActionKeys id="go.problems" />
+            </button>
+          ) : null}
+        </nav>
+        {screen.kind === "capture" ? (
+          <CaptureScreen
+            // A new entry to open is a new arrival.
+            key={screen.editPath ?? ""}
+            api={api}
+            draft={draft.current}
+            onDraftChange={(text) => {
+              draft.current = text;
+            }}
+            editPath={screen.editPath}
+          />
+        ) : screen.kind === "project" ? (
+          <ProjectScreen
+            key={screen.slug}
+            api={api}
+            slug={screen.slug}
+            onEdit={edit}
+            onRenamed={(slug) => setScreen({ kind: "project", slug })}
+          />
+        ) : screen.kind === "search" ? (
+          <SearchScreen api={api} query={query} onQueryChange={setQuery} onEdit={edit} />
+        ) : screen.kind === "inbox" ? (
+          <InboxScreen api={api} onEdit={edit} />
+        ) : screen.kind === "problems" ? (
+          <ProblemsScreen api={api} />
+        ) : (
+          <TimelineScreen
+            api={api}
+            order={order}
+            onOrderChange={setOrder}
+            filter={filter}
+            onFilterChange={setFilter}
+            onEdit={edit}
+          />
+        )}
+        {picking !== false ? (
+          <ProjectPicker
+            api={api}
+            startAdding={picking === "add"}
+            onPick={(slug) => {
+              setPicking(false);
+              setScreen({ kind: "project", slug });
+            }}
+            onClose={() => setPicking(false)}
+          />
         ) : null}
-      </nav>
-      {screen.kind === "capture" ? (
-        <CaptureScreen
-          // A new entry to open is a new arrival.
-          key={screen.editPath ?? ""}
-          api={api}
-          draft={draft.current}
-          onDraftChange={(text) => {
-            draft.current = text;
-          }}
-          editPath={screen.editPath}
-        />
-      ) : screen.kind === "project" ? (
-        <ProjectScreen
-          key={screen.slug}
-          api={api}
-          slug={screen.slug}
-          onEdit={edit}
-          onRenamed={(slug) => setScreen({ kind: "project", slug })}
-        />
-      ) : screen.kind === "search" ? (
-        <SearchScreen api={api} query={query} onQueryChange={setQuery} onEdit={edit} />
-      ) : screen.kind === "inbox" ? (
-        <InboxScreen api={api} onEdit={edit} />
-      ) : screen.kind === "problems" ? (
-        <ProblemsScreen api={api} />
-      ) : (
-        <TimelineScreen
-          api={api}
-          order={order}
-          onOrderChange={setOrder}
-          filter={filter}
-          onFilterChange={setFilter}
-          onEdit={edit}
-        />
-      )}
-      {picking ? (
-        <ProjectPicker
-          api={api}
-          onPick={(slug) => {
-            setPicking(false);
-            setScreen({ kind: "project", slug });
-          }}
-          onClose={() => setPicking(false)}
-        />
-      ) : null}
+        {palette ? (
+          <Palette
+            api={api}
+            onProject={(slug) => setScreen({ kind: "project", slug })}
+            onNewProject={() => setPicking("add")}
+            onSearch={(text) => {
+              setQuery(text);
+              setScreen({ kind: "search" });
+            }}
+            onClose={() => setPalette(false)}
+          />
+        ) : null}
+      </OpenBoxProvider>
     </Undo>
   );
 }

@@ -160,7 +160,7 @@ function serveApi(
     "vault.open": ({ dialogTitle }) => vault.open(dialogTitle),
     "vault.create": ({ folder, dialogTitle }) => vault.create(folder, dialogTitle),
     "project.add": async (input) => (await vault.vault()).addProject(input),
-    "project.list": async () => (await vault.vault()).projectList(),
+    "project.list": async (input) => (await vault.vault()).projectList(input),
     "project.view": async ({ slug }) => (await vault.vault()).projectView(slug),
     "timeline.view": async () => (await vault.vault()).timelineView(),
     "search.run": async ({ query }) => (await vault.vault()).search(query),

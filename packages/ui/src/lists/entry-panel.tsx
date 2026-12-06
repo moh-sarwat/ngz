@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import type { ApiClient } from "../api/client.js";
 import { ErrorLine, errorCode } from "../error-line.js";
 import { formatLocale } from "../i18n/i18n.js";
+import { useOpenBox } from "../open-box.js";
 import { ActionKeys } from "../shortcuts/cheat-sheet.js";
 import { useShortcut } from "../shortcuts/shortcuts.js";
 import { fold } from "../text-fold.js";
@@ -81,6 +82,7 @@ export function Shell({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  useOpenBox();
   return (
     <div className="entry-panel">
       <p id={labelId} className="entry-panel-label">

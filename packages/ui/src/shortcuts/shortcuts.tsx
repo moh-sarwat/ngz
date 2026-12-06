@@ -24,6 +24,10 @@ type Handler = () => void;
 interface Registry {
   /** Adds a handler; the newest one for an action runs. Returns a function that removes it. */
   add(id: ShortcutId, handler: Handler): () => void;
+  /** True while something shown handles the action. */
+  has(id: ShortcutId): boolean;
+  /** Runs the action's newest handler, as its keys would (the palette, ADR-0028 §4). */
+  run(id: ShortcutId): void;
 }
 
 const ShortcutContext = createContext<Registry | undefined>(undefined);
@@ -69,20 +73,21 @@ export function ShortcutProvider({
           );
         };
       },
+      has: (id) => (handlers.current.get(id)?.length ?? 0) > 0,
+      run: (id) => handlers.current.get(id)?.at(-1)?.(),
     }),
     [],
   );
 
   useEffect(() => {
     const matcher = createShortcutMatcher(bindings, { mac });
-    const enabled = (id: ShortcutId) => (handlers.current.get(id)?.length ?? 0) > 0;
     const onKey = (event: KeyboardEvent) => {
       // An input method is composing a character (e.g. Arabic with diacritics): not ours.
       if (event.isComposing || event.defaultPrevented) return;
-      const result = matcher.press(event, modeFor(event.target), enabled, event.timeStamp);
+      const result = matcher.press(event, modeFor(event.target), registry.has, event.timeStamp);
       if (result.kind === "none") return;
       event.preventDefault();
-      if (result.kind === "action") handlers.current.get(result.id)?.at(-1)?.();
+      if (result.kind === "action") registry.run(result.id);
     };
     const onBlur = () => matcher.reset();
     window.addEventListener("keydown", onKey);
@@ -91,7 +96,7 @@ export function ShortcutProvider({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("blur", onBlur);
     };
-  }, [bindings, mac]);
+  }, [bindings, mac, registry]);
 
   const keys = useMemo(() => ({ bindings, mac }), [bindings, mac]);
   return (
@@ -117,6 +122,13 @@ export function useShortcut(id: ShortcutId, handler: Handler, enabled = true): v
     if (!enabled) return;
     return registry.add(id, () => latest.current());
   }, [registry, id, enabled]);
+}
+
+/** What the palette needs: which actions something shown handles now, and a way to run one. */
+export function useShortcutRunner(): Pick<Registry, "has" | "run"> {
+  const registry = useContext(ShortcutContext);
+  if (registry === undefined) throw new Error("useShortcutRunner needs a ShortcutProvider");
+  return registry;
 }
 
 const DEFAULTS = resolveShortcuts({});

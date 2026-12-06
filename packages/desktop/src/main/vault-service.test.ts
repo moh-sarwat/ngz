@@ -533,6 +533,20 @@ describe("the project screen (M1.9a)", () => {
     ]);
   });
 
+  it("lists archived projects last, marked, only when asked (the palette, M1.11c)", async () => {
+    await writeFile(
+      join(vault, "projects/old.md"),
+      "---\nv: 1\nslug: old\nname: Old work\narchived: true\n---\n",
+    );
+    const svc = await open();
+    const list = svc.projectList({ includeArchived: true });
+    expect(apiCalls["project.list"].output.safeParse(list).success).toBe(true);
+    expect(list.projects.map((p) => p.slug)).toEqual(["harbor", "atlas", "old"]);
+    expect(list.projects[2]).toMatchObject({ slug: "old", archived: true });
+    expect(list.projects[0]?.archived).toBeUndefined();
+    expect(svc.projectList({}).projects.map((p) => p.slug)).not.toContain("old");
+  });
+
   it("builds the status card and timeline from the project's entries", async () => {
     const svc = await open();
     await svc.capture("#atlas !a send the contract due:2027-01-20", at(10));

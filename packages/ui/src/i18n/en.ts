@@ -172,6 +172,8 @@ export const en = {
   /** The bar at the top that goes between screens; each button shows its keys. */
   nav: {
     label: "Screens",
+    /** Opens the command palette; its keys follow. */
+    palette: "Commands",
     capture: "Capture",
     /** Opens the project picker. */
     projects: "Projects",
@@ -219,6 +221,21 @@ export const en = {
       SLUG_MISMATCH: "The project's short name differs from its file name.",
       DUPLICATE_ID: "Another entry file has the same id, maybe a sync copy.",
     },
+  },
+  /** The command palette (Ctrl/Cmd+K, ADR-0028 §4): commands, projects, then a search. */
+  palette: {
+    title: "Command palette",
+    placeholder: "Type a command, a project, or words to search for",
+    /** Headings above the two groups of rows. */
+    commands: "Commands",
+    projects: "Projects",
+    /** The last row once something is typed; the typed text follows. */
+    searchFor: "Search entries for",
+    /** The projects couldn't be read; why follows, with its code. */
+    projectsFailed: "NGZ couldn't list the projects, so only commands are shown.",
+    /** Before the key that runs the highlighted row. */
+    run: "Run",
+    close: "Close",
   },
   /** Search (`/`, ADR-0028): entries by the words in them. */
   search: {

@@ -137,6 +137,7 @@ export const ar: Messages = {
   },
   nav: {
     label: "الشاشات",
+    palette: "الأوامر",
     capture: "التسجيل",
     projects: "المشاريع",
     timeline: "الخط الزمني",
@@ -173,6 +174,16 @@ export const ar: Messages = {
       SLUG_MISMATCH: "الاسم المختصر للمشروع يختلف عن اسم ملفه.",
       DUPLICATE_ID: "لملف مُدخَل آخر المعرّف نفسه، ربما نسخة من أداة مزامنة.",
     },
+  },
+  palette: {
+    title: "لوحة الأوامر",
+    placeholder: "اكتب أمرًا أو مشروعًا أو كلمات للبحث عنها",
+    commands: "الأوامر",
+    projects: "المشاريع",
+    searchFor: "البحث في المُدخَلات عن",
+    projectsFailed: "تعذّر على NGZ عرض المشاريع، لذا تظهر الأوامر فقط.",
+    run: "تنفيذ",
+    close: "إغلاق",
   },
   search: {
     title: "البحث",
