@@ -1,6 +1,6 @@
 # ADR-0025: The project screen
 
-- Status: accepted (Mohamed, 2026-12-05: questions answered at the start of M1.9)
+- Status: accepted (Mohamed, 2026-12-05: questions answered at the start of M1.9 and of M1.9c)
 - Date: 2026-12-05
 
 ## Context
@@ -68,6 +68,29 @@ New bridge calls: `project.list`, `project.view`. The vault format is unchanged.
 
 New bridge call: `project.setStatus`. The vault format is unchanged: a `status` entry was
 already part of it.
+
+## Smaller choices (M1.9c)
+
+Mohamed, 2026-12-05, at the start of M1.9c.
+
+13. **`Alt+Enter` in the picker adds a project**, the same action (`entry.createProject`)
+    that creates one from an unknown `#name` on the capture screen, so one remap moves both.
+    A "New project" button with its key sits in the picker too. The box becomes the
+    new-project form: the name is what was typed, the short name filled in from it as on the
+    first-run screen (never from Arabic). `Enter` adds the project and opens it; `Esc` goes
+    back to the list.
+14. **`r` renames**, with a "Rename" button beside the name. The box holds the name and the
+    short name only; aliases stay with the CLI for now (a slug rename keeps the old slug as
+    an alias by itself). When renaming, the short name does not follow the name.
+15. **A new short name asks first.** After `Enter`, the box says how many entries will be
+    rewritten (the project's timeline holds every entry of the project), shows
+    `#old → #new`, and says that a list of the changed files is kept and the old short name
+    still works. `Enter` renames; `Esc` goes back to the fields with what was typed. If the
+    rename fails (the slug is taken, or an entry file does not parse), the box goes back to
+    the fields and says why; nothing was changed. After a rename the screen shows the
+    project under its new short name.
+
+New bridge call: `project.rename`. The vault format is unchanged: the rename is ADR-0015's.
 
 ## Alternatives rejected
 
