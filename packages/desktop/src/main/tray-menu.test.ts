@@ -3,9 +3,19 @@ import { describe, expect, it, vi } from "vitest";
 import { mainText } from "./main-i18n.js";
 import { keyText, trayMenu } from "./tray-menu.js";
 
-function setup(startAtLogin: boolean | undefined, quickAccelerator?: string) {
-  const actions = { open: vi.fn(), quick: vi.fn(), setStartAtLogin: vi.fn(), quit: vi.fn() };
-  const menu = trayMenu(mainText("en"), { quickAccelerator, startAtLogin }, actions);
+function newActions() {
+  return {
+    open: vi.fn(),
+    quick: vi.fn(),
+    setStartAtLogin: vi.fn(),
+    setGitBackup: vi.fn(),
+    quit: vi.fn(),
+  };
+}
+
+function setup(startAtLogin: boolean | undefined, quickAccelerator?: string, gitBackup?: boolean) {
+  const actions = newActions();
+  const menu = trayMenu(mainText("en"), { quickAccelerator, startAtLogin, gitBackup }, actions);
   return { menu, actions };
 }
 
@@ -40,6 +50,34 @@ describe("trayMenu", () => {
     expect(actions.quit).toHaveBeenCalledOnce();
   });
 
+  it("offers Git backup with a vault open, checked when it is on (ADR-0032)", () => {
+    const { menu, actions } = setup(false, undefined, true);
+    expect(menu.map((item) => item.label ?? item.type)).toEqual([
+      "Open NGZ",
+      "Quick capture",
+      "separator",
+      "Start NGZ when I log in",
+      "Back up with Git",
+      "separator",
+      "Quit NGZ",
+    ]);
+    expect(menu[4]).toMatchObject({ type: "checkbox", checked: true });
+    click(menu[4], false);
+    expect(actions.setGitBackup).toHaveBeenCalledWith(false);
+  });
+
+  it("keeps Git backup where the system can't start NGZ at login", () => {
+    const { menu } = setup(undefined, undefined, false);
+    expect(menu.map((item) => item.label ?? item.type)).toEqual([
+      "Open NGZ",
+      "Quick capture",
+      "separator",
+      "Back up with Git",
+      "separator",
+      "Quit NGZ",
+    ]);
+  });
+
   it("leaves start at login out where the system can't set it, and shows no key when none", () => {
     const { menu } = setup(undefined);
     expect(menu.map((item) => item.label ?? item.type)).toEqual([
@@ -52,13 +90,13 @@ describe("trayMenu", () => {
   });
 
   it("is in Arabic when the UI is", () => {
-    const actions = { open: vi.fn(), quick: vi.fn(), setStartAtLogin: vi.fn(), quit: vi.fn() };
     const menu = trayMenu(
       mainText("ar"),
-      { quickAccelerator: undefined, startAtLogin: false },
-      actions,
+      { quickAccelerator: undefined, startAtLogin: false, gitBackup: false },
+      newActions(),
     );
     expect(menu[0]?.label).toBe("فتح NGZ");
+    expect(menu[4]?.label).toBe("النسخ الاحتياطي عبر Git");
   });
 });
 

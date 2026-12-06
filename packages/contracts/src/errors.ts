@@ -44,6 +44,12 @@ export const NgzErrorCode = z.enum([
   "APP_NOT_FOUND",
   /** `ngz capture` found where NGZ is, but starting it failed (moved, deleted, not allowed). */
   "APP_START_FAILED",
+  /** Git backup could not turn on: `git` is not installed, or not on the PATH (ADR-0032). */
+  "GIT_NOT_FOUND",
+  /** Git backup was refused: the vault is a folder inside another Git repository. */
+  "GIT_NESTED_REPO",
+  /** A Git command for the backup failed; the message holds Git's own words. */
+  "GIT_FAILED",
 ]);
 export type NgzErrorCode = z.infer<typeof NgzErrorCode>;
 

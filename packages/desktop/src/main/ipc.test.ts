@@ -11,6 +11,8 @@ function setup(run: ApiHandlers["app.info"] = () => info) {
     "app.quit": vi.fn(() => ({})),
     "settings.get": vi.fn(() => ({ language: "en" as const })),
     "settings.set": vi.fn(() => ({ language: "en" as const })),
+    "backup.status": vi.fn(() => ({ state: "off" as const })),
+    "backup.set": vi.fn(() => ({ state: "off" as const })),
     "shortcuts.get": vi.fn(() => ({ remaps: {}, quickCapture: "on" as const })),
     "quick.close": vi.fn(() => ({})),
     "quick.fit": vi.fn(() => ({})),

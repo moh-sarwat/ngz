@@ -59,6 +59,15 @@ describe("AppSettingsStore", () => {
     });
   });
 
+  it("remembers the vaults with Git backup on (ADR-0032)", async () => {
+    const store = new AppSettingsStore(file, log);
+    await store.update({ vault: "/home/me/NGZ" });
+    await store.update({ gitBackup: ["/home/me/NGZ"] });
+    expect(await store.read()).toEqual({ vault: "/home/me/NGZ", gitBackup: ["/home/me/NGZ"] });
+    await store.update({ gitBackup: [] });
+    expect(await store.read()).toEqual({ vault: "/home/me/NGZ", gitBackup: [] });
+  });
+
   it("keeps keys it does not know, and fields left out", async () => {
     await writeFile(file, JSON.stringify({ language: "ar", vault: "/somewhere", z: [1] }));
     const store = new AppSettingsStore(file, log);
