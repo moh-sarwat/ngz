@@ -131,6 +131,20 @@ export const apiCalls = {
     output: z.strictObject({ entries: z.array(TodayEntry) }),
   },
   /**
+   * Search (`/`, ADR-0028): entries whose text has every word of `query` at the start of a
+   * word, Arabic folded (ADR-0008), newest first by when they happened; at most 1000.
+   * `total` counts every match; `unreadable`, the entry files that match but could not be
+   * parsed (on the Problems list). A query with no words finds nothing.
+   */
+  "search.run": {
+    input: z.strictObject({ query: z.string().max(500) }),
+    output: z.strictObject({
+      entries: z.array(TodayEntry),
+      total: z.number().int().nonnegative(),
+      unreadable: z.number().int().nonnegative(),
+    }),
+  },
+  /**
    * Sets a project's status: `s` on the project screen (ADR-0025 §3). Saves a new `status`
    * entry in the project with `text` as its body. `VAULT_FILE_NOT_FOUND` when the vault has
    * no such project file. `Ctrl/Cmd+Z` takes it back.

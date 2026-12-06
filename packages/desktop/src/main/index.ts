@@ -163,6 +163,7 @@ function serveApi(
     "project.list": async () => (await vault.vault()).projectList(),
     "project.view": async ({ slug }) => (await vault.vault()).projectView(slug),
     "timeline.view": async () => (await vault.vault()).timelineView(),
+    "search.run": async ({ query }) => (await vault.vault()).search(query),
     "project.setStatus": async (input) => (await vault.vault()).setStatus(input),
     "project.rename": async (input) => (await vault.vault()).renameProject(input),
     "entry.capture": async ({ text }) => (await vault.vault()).capture(text),

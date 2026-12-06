@@ -22,6 +22,7 @@ function setup(run: ApiHandlers["app.info"] = () => info) {
       throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
     }),
     "timeline.view": vi.fn(() => ({ entries: [] })),
+    "search.run": vi.fn(() => ({ entries: [], total: 0, unreadable: 0 })),
     "project.setStatus": vi.fn(() => {
       throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
     }),
@@ -137,6 +138,15 @@ describe("handleCall", () => {
       ok: true,
       value: { people: [], tags: [], hints: [] },
     });
+  });
+
+  it("refuses a search that is not a string, too long, or has extra fields", async () => {
+    const { handlers, context } = setup();
+    for (const input of [{ query: 3 }, {}, { query: "x".repeat(501) }, { query: "a", n: 1 }]) {
+      const result = await handleCall(handlers, "search.run", input, context);
+      expect(result).toMatchObject({ ok: false, error: { code: "API_INPUT_INVALID" } });
+    }
+    expect(handlers["search.run"]).not.toHaveBeenCalled();
   });
 
   it("refuses an edit to a path outside entries/ without calling the handler", async () => {

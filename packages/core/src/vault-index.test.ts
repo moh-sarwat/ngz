@@ -148,6 +148,47 @@ describe("search", () => {
   });
 });
 
+describe("searchEntries (ADR-0028)", () => {
+  let index: VaultIndex;
+
+  beforeEach(async () => {
+    index = openIndex();
+    await index.reindex();
+  });
+
+  it("gives matching entries only, newest happened first", () => {
+    const found = index.searchEntries("pay");
+    expect(found.entries.map((e) => e.path)).toEqual([blockerPath, actionPath, meetingPath]);
+    expect(found.total).toBe(3);
+    expect(found.unreadable).toBe(0);
+    // A project matches "checkout" but is not an entry.
+    expect(index.searchEntries("checkout redesign").entries).toEqual([]);
+  });
+
+  it("folds Arabic as search() does", () => {
+    const update = "entries/2026/12/2026-12-02T1710_update_01JE9C3D4E.md";
+    expect(index.searchEntries("الشريك").entries.map((e) => e.path)).toEqual([update]);
+  });
+
+  it("caps the entries but counts them all", () => {
+    const found = index.searchEntries("pay", 1);
+    expect(found.entries.map((e) => e.path)).toEqual([blockerPath]);
+    expect(found.total).toBe(3);
+  });
+
+  it("is empty for a query with no words", () => {
+    expect(index.searchEntries(" ?! ")).toEqual({ entries: [], total: 0, unreadable: 0 });
+  });
+
+  it("counts an entry file it cannot parse, without listing it", async () => {
+    const broken = "entries/2026/12/2026-12-03T1000_note_broken.md";
+    await write(broken, "---\nv: 1\nid: [unclosed\n---\nThe payment quokka.\n");
+    await index.reindex();
+    const found = index.searchEntries("quokka");
+    expect(found).toEqual({ entries: [], total: 0, unreadable: 1 });
+  });
+});
+
 describe("files with Problems", () => {
   it("keeps a file it cannot parse searchable as text, and lists its Problem", async () => {
     const broken = "entries/2026/12/2026-12-03T1000_note_broken.md";

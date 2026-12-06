@@ -37,6 +37,7 @@ import {
   queryNewestEntry,
   queryOpenLoops,
   queryProjectStates,
+  querySearchEntries,
 } from "./derived-state.js";
 import { readText } from "./file-io.js";
 import {
@@ -127,6 +128,16 @@ export interface SearchHit {
   /** Path from the vault root, `/` separators. */
   path: string;
   kind: SearchKind;
+}
+
+/** What searchEntries() found. */
+export interface EntrySearch {
+  /** The newest matching entries, newest first. */
+  entries: EntrySummary[];
+  /** Every matching entry, including those past the limit. */
+  total: number;
+  /** Entry files that match but could not be parsed (they are on the Problems list). */
+  unreadable: number;
 }
 
 export interface ReindexCounts {
@@ -352,6 +363,28 @@ export class VaultIndex {
         "SELECT path, kind FROM search WHERE search MATCH ? ORDER BY bm25(search), path LIMIT ?",
       )
       .all(match, limit);
+  }
+
+  /**
+   * Entries matching `query` as search() does, newest first by when they happened
+   * (ADR-0028 §1), at most `limit`. `total` counts every matching entry; `unreadable`, the
+   * entry files that match but could not be parsed.
+   */
+  searchEntries(query: string, limit = 1000): EntrySearch {
+    const match = ftsQuery(query);
+    if (match === null) return { entries: [], total: 0, unreadable: 0 };
+    const counts = this.db
+      .prepare<[string], { entries: number; unreadable: number }>(
+        `SELECT count(*) FILTER (WHERE kind = 'entry') AS entries,
+                count(*) FILTER (WHERE kind = 'unparsed' AND path LIKE 'entries/%') AS unreadable
+         FROM search WHERE search MATCH ?`,
+      )
+      .get(match);
+    return {
+      entries: querySearchEntries(this.db, match, limit),
+      total: counts?.entries ?? 0,
+      unreadable: counts?.unreadable ?? 0,
+    };
   }
 
   /** The vault's Problems as of the last change, by path then code, as the scan gives them. */

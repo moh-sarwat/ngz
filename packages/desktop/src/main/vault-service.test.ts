@@ -623,6 +623,31 @@ describe("the timeline (M1.10a)", () => {
   });
 });
 
+describe("search (M1.11a)", () => {
+  const at = (h: number) => new Date(2027, 0, 15, h, 0, 0);
+
+  it("finds entries by words, Arabic folded, newest first, open loops marked", async () => {
+    const svc = await open();
+    await svc.capture("#harbor !a call the quokka lawyer", at(10));
+    await svc.capture("مراجعة العقد مع الشركة", at(11));
+    await svc.capture("#atlas quokka notes", at(12));
+
+    const found = svc.search("quokka");
+    expect(apiCalls["search.run"].output.safeParse(found).success).toBe(true);
+    expect(found.entries.map((e) => e.body.trim())).toEqual([
+      "quokka notes",
+      "call the quokka lawyer",
+    ]);
+    expect(found.entries[1]).toMatchObject({ project: "harbor", open: true });
+    expect(found.total).toBe(2);
+    // Without the article, with an alef form and a diacritic.
+    expect(svc.search("عَقد شركة").entries.map((e) => e.body.trim())).toEqual([
+      "مراجعة العقد مع الشركة",
+    ]);
+    expect(svc.search("   ")).toEqual({ entries: [], total: 0, unreadable: 0 });
+  });
+});
+
 describe("setting a status (M1.9b)", () => {
   it("saves a status entry the card shows, and undo puts the status back", async () => {
     const svc = await open();

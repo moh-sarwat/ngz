@@ -1,0 +1,58 @@
+# ADR-0028: Search, Inbox, Problems and the palette
+
+- Status: accepted (Mohamed, 2026-12-06: questions answered at the start of M1.11)
+- Date: 2026-12-06
+
+## Context
+
+M1.11 adds four things the spec names but doesn't shape: search (`/`, "with Arabic
+matching"), the Inbox (entries with no project, SPEC "AI pipeline"), Problems (the files NGZ
+could not read, VAULT_FORMAT §10, what `ngz doctor` prints) and the command palette
+(`Ctrl/Cmd+K`, "every command and every project"). The index already searches with Arabic
+folding (ADR-0008), and `core` already lists the Inbox and the Problems. M1.11 is split into
+three PRs: search (M1.11a), Inbox and Problems (M1.11b), then the palette (M1.11c), last so it
+can list every command, the new screens included.
+
+## Decision
+
+1. **Search is its own screen** (Mohamed). `/` opens it with the cursor in a box; matching
+   entries show below by the day they happened, newest first, in the shared list (ADR-0024),
+   so `j`/`k`/`e`/`x`/`t`/`p`/`d`/`Del` work on them. Results follow as you type.
+2. **The Inbox is a screen at `g i`, with a count in the top bar** (Mohamed). The count
+   shows only while something is waiting; `p` on a row gives the entry a project. (M1.11b.)
+3. **Problems is a screen at `g x`, with a warning in the top bar** (Mohamed), shown only
+   when there are problems. Each row has the file's path, the reason, and "Show in folder",
+   so the file can be fixed by hand. NGZ never rewrites it (hard rule 1). (M1.11b.)
+4. **The palette lists commands and projects, then "Search entries for …"** (Mohamed):
+   when what is typed matches no command or project, the last row opens search with that
+   text. Entries themselves are not listed in the palette. (M1.11c.)
+
+## Smaller choices (M1.11a)
+
+5. **A word matches the start of a word**, and every word must match, as the index already
+   does (`ngz` and the capture shortlist use the same). Arabic is folded as in ADR-0008:
+   with or without ال, diacritics, tatweel or alef forms.
+6. **Ordered by when it happened, not by best match**, so results read like the timeline
+   and a day heading means one thing everywhere. Each row shows its `#project`.
+7. **At most the newest 1000 are shown**, with "Showing the newest 1000 of N" when there
+   are more; the list draws only the rows near the screen, so this is about the bridge.
+8. **Entry files that could not be parsed but match** are counted in one line under the box
+   ("Files NGZ couldn't read also match: 2"), not listed: they have no type or date to show.
+   They are on the Problems screen (M1.11b).
+9. **The text is kept while the app runs**, as the timeline's filter is (ADR-0026 §12);
+   another vault clears it. On the search screen `/` puts the cursor back in the box, the
+   text selected. `Enter` or `Esc` leaves the box for the list.
+10. **A "Search" button in the top bar**, with its key, as the other screens have.
+
+New bridge call: `search.run`. The vault format is unchanged.
+
+## Alternatives rejected
+
+- **An overlay with the top 10 hits:** quicker to dismiss, but no list keys on results, and
+  the palette (§4) already covers the jump-to-something case.
+- **Best match first:** the order of a long list of short notes by bm25 is hard to read, and
+  breaks the day headings.
+- **Inbox as a section on the capture screen:** older Inbox entries would crowd the screen
+  meant for today.
+- **Problems in the palette only:** a broken file could go unnoticed for weeks.
+- **Entries in the palette:** a long, mixed list; search does this better.
