@@ -1042,3 +1042,20 @@ bdi.entry-row-project {
 .palette-keys {
   margin-inline-start: auto;
 }
+
+/* The quick-capture window (ADR-0029): the input alone, with no frame around the window. */
+.quick {
+  padding-block: var(--space-4);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--border);
+}
+
+.quick .capture {
+  max-inline-size: none;
+}
+
+.quick-keys {
+  margin-block: var(--space-2) 0;
+  font-size: var(--text-small);
+  line-height: var(--line-small);
+}

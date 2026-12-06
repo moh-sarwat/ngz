@@ -135,6 +135,12 @@ export const ar: Messages = {
       undo: "تراجع",
     },
   },
+  quick: {
+    title: "NGZ تدوين سريع",
+    save: "حفظ",
+    cancel: "إلغاء",
+    close: "إغلاق",
+  },
   nav: {
     label: "الشاشات",
     palette: "الأوامر",
@@ -414,6 +420,10 @@ export const ar: Messages = {
       UNREADABLE_KEYS:
         "تعذّر على NGZ قراءة هذه المفاتيح. اكتبها كما تظهر على لوحة مفاتيح إنجليزية، مثل Ctrl+K أو G P.",
       KEYS_TAKEN: "هذه المفاتيح مخصّصة بالفعل للإجراء",
+      GLOBAL_NEEDS_MODIFIER:
+        "هذا المفتاح يعمل من كل التطبيقات، لذا يحتاج إلى Ctrl أو Alt أو Cmd مع مفتاح آخر، مثل Ctrl+Alt+N.",
+      quickTaken:
+        "التدوين السريع متوقف: تطبيق آخر أو النظام يستخدم مفتاحه. اختر مفتاحًا آخر لـ capture.quick تحت shortcuts في ngz.yaml. المفتاح:",
     },
   },
 };
