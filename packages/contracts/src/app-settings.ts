@@ -14,5 +14,10 @@ export const AppSettingsFile = z.looseObject({
   language: UiLanguage.optional(),
   /** The vault to open at start: an absolute folder path on this computer (ADR-0022). */
   vault: z.string().min(1).optional(),
+  /**
+   * True once the note "NGZ is still running" has been shown, the first time the main window
+   * was closed (ADR-0029). Starting at login is not kept here: the system holds that.
+   */
+  closeNoteShown: z.boolean().optional(),
 });
 export type AppSettingsFile = z.infer<typeof AppSettingsFile>;

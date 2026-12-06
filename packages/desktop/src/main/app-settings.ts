@@ -57,10 +57,12 @@ export class AppSettingsStore {
   async update(changes: {
     language?: UiLanguage | undefined;
     vault?: string | undefined;
+    closeNoteShown?: boolean | undefined;
   }): Promise<AppSettingsFile> {
     const next: AppSettingsFile = { ...(await this.read()) };
     if (changes.language !== undefined) next.language = changes.language;
     if (changes.vault !== undefined) next.vault = changes.vault;
+    if (changes.closeNoteShown !== undefined) next.closeNoteShown = changes.closeNoteShown;
     await mkdir(dirname(this.file), { recursive: true });
     if (this.broken) await copyFile(this.file, `${this.file}.broken`);
     const temp = `${this.file}.${process.pid}.tmp`;

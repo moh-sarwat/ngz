@@ -485,6 +485,7 @@ export const en = {
         problems: "Go to Problems",
       },
       language: { switch: "Switch between English and Arabic" },
+      app: { quit: "Quit NGZ" },
       undo: "Undo",
       entry: {
         save: "Save, or choose the highlighted suggestion",

@@ -15,7 +15,8 @@
     "@ngz/contracts": "workspace:*",
     "@ngz/core": "workspace:*",
     "@ngz/parser": "workspace:*",
-    "better-sqlite3": "13.2.0"
+    "better-sqlite3": "13.2.0",
+    "i18next": "27.2.10"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

@@ -45,6 +45,33 @@ the tray (M1.12b), and `ngz capture` (M1.12c).
     presses open it at once. It shows the same page as the main window, at `#quick`, with the
     same locked-down settings (CLAUDE.md hard rule 6).
 
+## Addendum: smaller choices (M1.12b)
+
+11. **The tray icon is a placeholder until M5** (Mohamed): a white check mark on a teal
+    rounded square, the UI's accent; on macOS a black template image the menu bar tints. It
+    is drawn in code, so there is no image file to ship; the real icon replaces it with the
+    installers.
+12. **The note is a small dialog, shown once** (Mohamed): "NGZ is still running", with the
+    quick-capture key, how to open the window again and how to quit, and two buttons, OK and
+    Quit NGZ. A dialog shows on every system, including GNOME, which has no tray without an
+    extension; a notification can be hidden by Focus Assist or Do Not Disturb, and a tray
+    balloon exists only on Windows. `closeNoteShown` in the app's settings remembers it.
+13. **The main process speaks through i18next too** (Mohamed): the tray menu and the note
+    have their own small English and Arabic files in the desktop package, in the UI's
+    language, and follow it when it changes. i18next is already an approved dependency.
+14. **The menu:** Open NGZ, Quick capture (with its key shown), "Start NGZ when I log in" (a
+    tick box), Quit NGZ. A click on the icon opens NGZ on Windows and Linux; on macOS it
+    opens the menu, as usual there. Quick capture with no vault open shows the main window,
+    as the key does.
+15. **Quitting:** `Mod+Q` (`app.quit` in the shortcut registry and the palette), the tray menu
+    and the note's Quit button. Closing the window lets it go (it is made again when opened),
+    so a closed window uses no memory.
+16. **Start at login is kept by the system, not in NGZ's settings**, so the tick box is
+    never out of step with what happens: Electron's login items on Windows (with `--hidden`)
+    and macOS (which says it started NGZ at login), and `~/.config/autostart/ngz.desktop` on
+    Linux, read by GNOME, KDE and others. An AppImage is started by its own file
+    (`APPIMAGE`). The item is left out of the menu on any other system.
+
 ## Alternatives rejected
 
 - **Closing the main window quits:** quick capture would stop working without notice.

@@ -384,6 +384,7 @@ export const ar: Messages = {
         problems: "الانتقال إلى المشكلات",
       },
       language: { switch: "التبديل بين العربية والإنجليزية" },
+      app: { quit: "إنهاء NGZ" },
       undo: "تراجع",
       entry: {
         save: "حفظ، أو اختيار الاقتراح المحدَّد",

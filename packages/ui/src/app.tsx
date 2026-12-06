@@ -73,6 +73,14 @@ function Shell({
     },
     api !== undefined,
   );
+  // Closing the window only hides NGZ in the tray (ADR-0029), so `Mod+Q` quits it.
+  useShortcut(
+    "app.quit",
+    () => {
+      api?.call("app.quit", {}).catch((error: unknown) => console.error(error));
+    },
+    api !== undefined,
+  );
 
   const [status, setStatus] = useVaultStatus(api);
   // The first run starts when no vault is open, and ends only when its steps are over, so a
