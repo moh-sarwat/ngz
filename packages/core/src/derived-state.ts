@@ -85,6 +85,26 @@ export function queryEntries(db: Database.Database, query: EntriesQuery = {}): E
     .map(toSummary);
 }
 
+/**
+ * The entries whose text matches an FTS5 query (ftsQuery), newest first by when they
+ * happened, ties by path, as the timeline: at most `limit` of them.
+ */
+export function querySearchEntries(
+  db: Database.Database,
+  match: string,
+  limit: number,
+): EntrySummary[] {
+  return db
+    .prepare<[string, number], SummaryRow>(
+      `SELECT ${SUMMARY_COLUMNS} FROM entries e
+       WHERE e.path IN (SELECT path FROM search WHERE search MATCH ? AND kind = 'entry')
+       ORDER BY e.occurred_ms DESC, e.path
+       LIMIT ?`,
+    )
+    .all(match, limit)
+    .map(toSummary);
+}
+
 /** A span of time in ms since the epoch: from `start`, up to but not including `end`. */
 export interface DayQuery {
   start: number;

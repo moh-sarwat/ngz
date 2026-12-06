@@ -176,6 +176,23 @@ export const en = {
     /** Opens the project picker. */
     projects: "Projects",
     timeline: "Timeline",
+    search: "Search",
+  },
+  /** Search (`/`, ADR-0028): entries by the words in them. */
+  search: {
+    title: "Search",
+    label: "Find",
+    placeholder: "Words from an entry, in English or Arabic",
+    /** Read out before the list of results. */
+    list: "Matching entries by day",
+    empty:
+      "Type words to find the entries that have them all. Arabic matches with or without ال, diacritics or hamza forms.",
+    none: "No entry has all of these words.",
+    count: "Entries found: {{n}}",
+    /** More matches than the 1000 shown. */
+    capped: "Showing the newest {{shown}} of {{total}}",
+    /** Entry files NGZ couldn't parse whose text matches; they are listed in Problems. */
+    unreadable: "Files NGZ couldn't read also match: {{n}}. Fix them to see them here.",
   },
   /** The timeline (`g t`, ADR-0026): every entry by day. */
   timeline: {
@@ -200,7 +217,7 @@ export const en = {
         project: "isn't a project, so it's left out.",
         type: "isn't a type, so it's left out.",
         person: "isn't a person, so it's left out.",
-        words: "Only #project, !type and @person filter here. Search (/) will find words.",
+        words: "Only #project, !type and @person filter here. Search (/) finds words.",
       },
     },
   },

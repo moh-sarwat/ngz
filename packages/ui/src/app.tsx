@@ -1,5 +1,5 @@
 // The app's root. With no vault open it shows the first run (ADR-0022); with one, the capture
-// screen (ADR-0023), a project's (ADR-0025) or the timeline (ADR-0026) under a header with the app's version, which
+// screen (ADR-0023), a project's (ADR-0025), the timeline (ADR-0026) or search (ADR-0028) under a header with the app's version, which
 // says what failed, with the error code. Every string comes from i18next (CLAUDE.md hard rule 7). The shortcut
 // provider wraps everything, so every screen can handle keys (ADR-0021); `?` opens the
 // cheat sheet over the page.
@@ -14,6 +14,7 @@ import { switchLanguage } from "./i18n/i18n.js";
 import { Undo } from "./lists/undo.js";
 import { ProjectPicker } from "./project/project-picker.js";
 import { ProjectScreen } from "./project/project-screen.js";
+import { SearchScreen } from "./search/search-screen.js";
 import { ActionKeys, CheatSheet, Keys } from "./shortcuts/cheat-sheet.js";
 import {
   isMac,
@@ -143,19 +144,20 @@ function Home({
 }
 
 /**
- * Where the app is: capture, with an entry to open if `e` brought us here, a project, or the
- * timeline.
+ * Where the app is: capture, with an entry to open if `e` brought us here, a project, the
+ * timeline or search.
  */
 type Screen =
   | { kind: "capture"; editPath?: string }
   | { kind: "project"; slug: string }
-  | { kind: "timeline" };
+  | { kind: "timeline" }
+  | { kind: "search" };
 
 /**
  * The screens of an open vault (ADR-0025 §7, §8): `g c` goes to capture, `g p` opens the
- * picker over whichever screen is shown, `g t` goes to the timeline (ADR-0026). Text typed
- * and not saved in the capture input, and the timeline's order and filter, are kept while another
- * screen is shown.
+ * picker over whichever screen is shown, `g t` goes to the timeline (ADR-0026), `/` to search
+ * (ADR-0028). Text typed and not saved in the capture input, the timeline's order and filter,
+ * and the search text are kept while another screen is shown.
  */
 function Screens({ api }: { api: ApiClient }) {
   const { t } = useTranslation();
@@ -163,6 +165,7 @@ function Screens({ api }: { api: ApiClient }) {
   const [picking, setPicking] = useState(false);
   const [order, setOrder] = useState<TimelineOrder>("happened");
   const [filter, setFilter] = useState("");
+  const [query, setQuery] = useState("");
   const draft = useRef("");
   // Another vault: its projects are not this one's.
   useEffect(
@@ -170,6 +173,7 @@ function Screens({ api }: { api: ApiClient }) {
       api.on("vault.switched", () => {
         setScreen({ kind: "capture" });
         setFilter("");
+        setQuery("");
       }),
     [api],
   );
@@ -177,6 +181,8 @@ function Screens({ api }: { api: ApiClient }) {
   // On the capture screen, `g c` is its own: it puts the cursor in the input.
   useShortcut("go.capture", () => setScreen({ kind: "capture" }), screen.kind !== "capture");
   useShortcut("go.timeline", () => setScreen({ kind: "timeline" }), screen.kind !== "timeline");
+  // On the search screen, `/` is its own: it puts the cursor in the box.
+  useShortcut("search.open", () => setScreen({ kind: "search" }), screen.kind !== "search");
   const edit = (entry: { path: string }) => setScreen({ kind: "capture", editPath: entry.path });
   return (
     <Undo api={api}>
@@ -203,6 +209,13 @@ function Screens({ api }: { api: ApiClient }) {
         >
           {t("nav.timeline")} <ActionKeys id="go.timeline" />
         </button>
+        <button
+          type="button"
+          aria-current={screen.kind === "search" ? "page" : undefined}
+          onClick={() => setScreen({ kind: "search" })}
+        >
+          {t("nav.search")} <ActionKeys id="search.open" />
+        </button>
       </nav>
       {screen.kind === "capture" ? (
         <CaptureScreen
@@ -223,6 +236,8 @@ function Screens({ api }: { api: ApiClient }) {
           onEdit={edit}
           onRenamed={(slug) => setScreen({ kind: "project", slug })}
         />
+      ) : screen.kind === "search" ? (
+        <SearchScreen api={api} query={query} onQueryChange={setQuery} onEdit={edit} />
       ) : (
         <TimelineScreen
           api={api}

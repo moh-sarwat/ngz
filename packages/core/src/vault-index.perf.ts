@@ -113,6 +113,19 @@ it(`reindexes ${COUNT} entries in at most ${LIMIT_MS / 1000} s`, async () => {
     time("project states", () => index.projectStates());
     time("inbox", () => index.inbox());
     time("every entry, newest first", () => index.entries());
+
+    // Search (ADR-0028): the spec's budget is 100 ms, at 50,000 entries; here a common
+    // word in each language, which matches about one entry in eight.
+    for (const word of ["vendor", "الميزانية"]) {
+      const startSearch = performance.now();
+      const found = index.searchEntries(word);
+      const searchMs = Math.round(performance.now() - startSearch);
+      console.log(
+        `search "${word}": ${found.total} matches, ${found.entries.length} rows in ${searchMs} ms`,
+      );
+      expect(found.total).toBeGreaterThan(0);
+      expect(searchMs).toBeLessThanOrEqual(100);
+    }
   } finally {
     index.close();
   }

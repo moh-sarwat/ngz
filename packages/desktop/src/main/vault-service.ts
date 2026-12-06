@@ -290,6 +290,20 @@ export class VaultService {
     };
   }
 
+  /** Search (`/`, ADR-0028): the matching entries, newest first, as the timeline shows them. */
+  search(query: string): ApiOutput<"search.run"> {
+    const found = this.index.searchEntries(query);
+    const open = found.entries.length === 0 ? new Set<string>() : this.openIds();
+    return {
+      entries: found.entries.map((entry) => ({
+        ...this.withLabel(entry),
+        open: open.has(entry.id),
+      })),
+      total: found.total,
+      unreadable: found.unreadable,
+    };
+  }
+
   /** The newest entry in the vault as text to edit, or nothing when it has none. */
   async latest(): Promise<ApiOutput<"entry.latest">> {
     const newest = this.index.newestEntry();
