@@ -187,6 +187,22 @@ export const en = {
     /** Read out before the list of days. */
     list: "Entries by day",
     empty: "Nothing logged yet.",
+    /** The filter box above the days (M1.10b): F puts the cursor in it. */
+    filter: {
+      label: "Filter",
+      placeholder: "#project !type @person",
+      clear: "Clear",
+      /** When the filter leaves some out. */
+      count: "Showing {{shown}} of {{total}}",
+      none: "Nothing matches this filter.",
+      /** After a token or words the filter can't use, which it leaves out. */
+      notes: {
+        project: "isn't a project, so it's left out.",
+        type: "isn't a type, so it's left out.",
+        person: "isn't a person, so it's left out.",
+        words: "Only #project, !type and @person filter here. Search (/) will find words.",
+      },
+    },
   },
   /** The project screen and the `g p` picker (ADR-0025). */
   project: {
@@ -396,7 +412,11 @@ export const en = {
         trash: "Move to trash",
       },
       project: { setStatus: "Set the project's status", rename: "Rename the project" },
-      timeline: { when: "Switch between when it happened and when logged" },
+      timeline: {
+        when: "Switch between when it happened and when logged",
+        filter: "Filter by #project, !type or @person",
+        clearFilter: "Clear the filter",
+      },
       vault: { open: "Open a vault", create: "Make a new vault" },
       setup: { continue: "Continue, or skip this step" },
     },

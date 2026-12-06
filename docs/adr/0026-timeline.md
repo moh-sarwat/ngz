@@ -50,3 +50,33 @@ when logged itself. The vault format is unchanged.
   virtual.
 - **Ordering by when logged in the service:** a second call for the same entries; the screen
   already has them all.
+
+## Addendum: the filters (M1.10b)
+
+Questions answered by Mohamed on 2026-12-06, at the start of M1.10b.
+
+10. **The list follows as you type** (Mohamed). Each token that names something applies at
+    once; `Enter` or `Esc` leaves the box for the list and keeps the filter. While a `#`,
+    `!` or `@` token is typed, the capture input's suggestions show with its keys, so `Enter`
+    and `Tab` choose one first. The `!status at-risk` choices are left out: a filter sets
+    nothing.
+11. **What can't be used is left out and named** (Mohamed). `#nosuch` gets "isn't a project,
+    so it's left out", and plain words get one note pointing to search (`/`, M1.11). The
+    token being typed is not noted, so a half-typed `#atl` never empties the list or flags
+    itself.
+12. **The filter is kept while the app runs** (Mohamed), as the order is (§8); another vault
+    clears it.
+
+Smaller choices:
+
+13. **The box is always shown** above the days, with its key `F`, so the filter in force is
+    visible. `Shift+F` and a Clear button clear it. A count ("Showing 12 of 340") appears
+    while it leaves entries out.
+14. **A token is known by** a slug, handle or type key, or a name, alias or type letter,
+    ignoring case and diacritics, as the suggestions match. Besides the vocabulary, the
+    filter knows what the entries themselves use: an archived project, the `status` and
+    `resolution` types, a person not in people.yaml.
+15. **`@person` matches an entry's people or its owner.**
+
+Filtering happens in the screen, over the entries `timeline.view` already gave; no new
+bridge call. The vault format is unchanged.

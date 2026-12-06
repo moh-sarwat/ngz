@@ -148,6 +148,19 @@ export const ar: Messages = {
     logged: "وقت التسجيل",
     list: "المُدخَلات حسب اليوم",
     empty: "لم يُسجَّل شيء بعد.",
+    filter: {
+      label: "تصفية",
+      placeholder: "مثال: #project !type @person",
+      clear: "مسح",
+      count: "المعروض {{shown}} من {{total}}",
+      none: "لا شيء يطابق هذه التصفية.",
+      notes: {
+        project: "ليس مشروعًا، لذا لم يُستخدم.",
+        type: "ليس نوعًا، لذا لم يُستخدم.",
+        person: "ليس شخصًا، لذا لم يُستخدم.",
+        words: "التصفية هنا بـ #project و!type و@person فقط. البحث (/) سيجد الكلمات.",
+      },
+    },
   },
   project: {
     picker: {
@@ -327,7 +340,11 @@ export const ar: Messages = {
         trash: "نقل إلى سلة المحذوفات",
       },
       project: { setStatus: "تعيين حالة المشروع", rename: "إعادة تسمية المشروع" },
-      timeline: { when: "التبديل بين وقت الحدوث ووقت التسجيل" },
+      timeline: {
+        when: "التبديل بين وقت الحدوث ووقت التسجيل",
+        filter: "التصفية حسب #project أو !type أو @person",
+        clearFilter: "مسح التصفية",
+      },
       vault: { open: "فتح خزنة", create: "إنشاء خزنة جديدة" },
       setup: { continue: "متابعة، أو تخطي هذه الخطوة" },
     },

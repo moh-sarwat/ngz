@@ -63,6 +63,8 @@ export const SHORTCUT_ACTIONS = [
   { id: "project.setStatus", keys: "S", where: "project" },
   { id: "project.rename", keys: "R", where: "project" },
   { id: "timeline.when", keys: "W", where: "timeline" },
+  { id: "timeline.filter", keys: "F", where: "timeline" },
+  { id: "timeline.clearFilter", keys: "Shift+F", where: "timeline" },
   { id: "vault.open", keys: "Mod+O", where: "setup" },
   { id: "vault.create", keys: "Mod+N", where: "setup" },
   { id: "setup.continue", keys: "Mod+Shift+Enter", where: "setup" },
