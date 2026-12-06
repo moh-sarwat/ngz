@@ -154,7 +154,7 @@ type Screen =
 /**
  * The screens of an open vault (ADR-0025 §7, §8): `g c` goes to capture, `g p` opens the
  * picker over whichever screen is shown, `g t` goes to the timeline (ADR-0026). Text typed
- * and not saved in the capture input, and the timeline's order, are kept while another
+ * and not saved in the capture input, and the timeline's order and filter, are kept while another
  * screen is shown.
  */
 function Screens({ api }: { api: ApiClient }) {
@@ -162,9 +162,17 @@ function Screens({ api }: { api: ApiClient }) {
   const [screen, setScreen] = useState<Screen>({ kind: "capture" });
   const [picking, setPicking] = useState(false);
   const [order, setOrder] = useState<TimelineOrder>("happened");
+  const [filter, setFilter] = useState("");
   const draft = useRef("");
   // Another vault: its projects are not this one's.
-  useEffect(() => api.on("vault.switched", () => setScreen({ kind: "capture" })), [api]);
+  useEffect(
+    () =>
+      api.on("vault.switched", () => {
+        setScreen({ kind: "capture" });
+        setFilter("");
+      }),
+    [api],
+  );
   useShortcut("go.project", () => setPicking(true), !picking);
   // On the capture screen, `g c` is its own: it puts the cursor in the input.
   useShortcut("go.capture", () => setScreen({ kind: "capture" }), screen.kind !== "capture");
@@ -216,7 +224,14 @@ function Screens({ api }: { api: ApiClient }) {
           onRenamed={(slug) => setScreen({ kind: "project", slug })}
         />
       ) : (
-        <TimelineScreen api={api} order={order} onOrderChange={setOrder} onEdit={edit} />
+        <TimelineScreen
+          api={api}
+          order={order}
+          onOrderChange={setOrder}
+          filter={filter}
+          onFilterChange={setFilter}
+          onEdit={edit}
+        />
       )}
       {picking ? (
         <ProjectPicker

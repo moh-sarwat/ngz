@@ -66,12 +66,16 @@ function score(
   return query.length > 1 && folded.some((n) => n.includes(query)) ? 2 : undefined;
 }
 
-/** Suggestions for the token, best first, at most eight. */
+/**
+ * Suggestions for the token, best first, at most eight. `statuses: false` leaves out the
+ * `!status at-risk` choices, for the timeline's filter, where a status sets nothing.
+ */
 export function suggest(
   words: Vocabulary,
   token: TypedToken,
   language: UiLanguage,
   statusLabel: (status: ProjectStatus) => string,
+  { statuses = true }: { statuses?: boolean } = {},
 ): Suggestion[] {
   const query = fold(token.query);
   const found: Array<Suggestion & { score: number; order: number }> = [];
@@ -97,11 +101,11 @@ export function suggest(
       const label = language === "ar" ? t.labelAr : t.label;
       add(
         { id: t.key, token: `!${t.key}`, label },
-        score(query, [t.key, t.letter], [t.label, t.labelAr]),
+        score(query, t.letter === "" ? [t.key] : [t.key, t.letter], [t.label, t.labelAr]),
       );
     }
     // The statuses come after the types: `!status at-risk` sets the project's status.
-    for (const s of STATUSES) {
+    for (const s of statuses ? STATUSES : []) {
       const label = statusLabel(s);
       add(
         { id: `status:${s}`, token: `!status ${s}`, label },

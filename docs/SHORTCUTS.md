@@ -75,6 +75,8 @@ shortcuts:
 | Action | Keys | Id |
 | --- | --- | --- |
 | Switch between when it happened and when logged | `W` | `timeline.when` |
+| Filter by #project, !type or @person | `F` | `timeline.filter` |
+| Clear the filter | `Shift+F` | `timeline.clearFilter` |
 
 ## When setting up NGZ
 

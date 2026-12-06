@@ -53,6 +53,7 @@ const ENTRIES: TodayEntry[] = [
     typeLabel: { label: "Decision", labelAr: "قرار" },
     occurred: "2026-12-01T11:00:00+03:00",
     created: "2026-12-04T10:00:00+03:00",
+    people: ["sara"],
     body: "went with vendor B\n",
   }),
 ];
@@ -239,5 +240,114 @@ describe("the timeline screen", () => {
     expect(screen.getByRole("button", { name: ar.timeline.logged })).toBeTruthy();
     expect(headings()[0]).toContain("ديسمبر");
     expect(rows()[1]?.textContent).toContain("ملاحظة");
+  });
+});
+
+describe("filtering the timeline (M1.10b)", () => {
+  const box = () => screen.getByRole("textbox", { name: /^Filter/ });
+  const type = async (value: string) => {
+    fireEvent.change(box(), { target: { value } });
+    await act(async () => {});
+  };
+
+  it("f puts the cursor in the box; the list follows as tokens are typed", async () => {
+    const { api } = client();
+    await showTimeline(api);
+    expect(box().getAttribute("placeholder")).toBe("#project !type @person");
+    await keys("KeyF");
+    expect(document.activeElement).toBe(box());
+
+    await type("#atlas ");
+    expect(bodies()).toEqual(["vendor call went well"]);
+    expect(screen.getByText("Showing 1 of 3")).toBeTruthy();
+
+    // Several of one kind: any of them.
+    await type("#atlas #harbor ");
+    expect(bodies()).toEqual(["vendor call went well", "went with vendor B"]);
+    // Different kinds: all of them.
+    await type("#atlas #harbor @sara ");
+    expect(bodies()).toEqual(["went with vendor B"]);
+    await type("#atlas !decision ");
+    expect(screen.getByText(en.timeline.filter.none)).toBeTruthy();
+  });
+
+  it("Enter leaves the box for the list, keeping the filter; j moves in it", async () => {
+    const { api } = client();
+    await showTimeline(api);
+    await keys("KeyF");
+    await type("!note ");
+    await keys("Enter");
+    expect(document.activeElement).not.toBe(box());
+    expect(bodies()).toEqual(["vendor call went well", "no project yet"]);
+    await keys("KeyJ", "KeyJ");
+    expect(document.activeElement?.textContent).toContain("no project yet");
+  });
+
+  it("suggests after #, ! and @ as the capture input does; Enter chooses", async () => {
+    const { api } = client();
+    await showTimeline(api);
+    await keys("KeyF");
+    await type("#ha");
+    const list = screen.getByRole("listbox", { name: en.capture.suggestions.label });
+    expect(
+      within(list)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["#harbor harbor"]);
+    await keys("Enter");
+    expect(box()).toHaveProperty("value", "#harbor ");
+    expect(document.activeElement).toBe(box());
+    expect(bodies()).toEqual(["went with vendor B"]);
+  });
+
+  it("names what it can't use and leaves it out", async () => {
+    const { api } = client();
+    await showTimeline(api);
+    await keys("KeyF");
+    await type("#nosuch vendor");
+    expect(bodies()).toHaveLength(3);
+    const notes = screen.getAllByRole("listitem").filter((li) => li.closest(".timeline-filter"));
+    expect(notes.map((n) => n.textContent)).toEqual([
+      `#nosuch ${en.timeline.filter.notes.project}`,
+      `vendor ${en.timeline.filter.notes.words}`,
+    ]);
+  });
+
+  it("is kept after leaving; Shift+F and the Clear button clear it", async () => {
+    const { api } = client();
+    await showTimeline(api);
+    await keys("KeyF");
+    await type("#atlas ");
+    await keys("Escape", "KeyG", "KeyC", "Escape", "KeyG", "KeyT");
+    expect(box()).toHaveProperty("value", "#atlas ");
+    expect(bodies()).toEqual(["vendor call went well"]);
+
+    fireEvent.keyDown(document.body, { key: "F", code: "KeyF", shiftKey: true });
+    await act(async () => {});
+    expect(box()).toHaveProperty("value", "");
+    expect(bodies()).toHaveLength(3);
+
+    await type("#harbor ");
+    const clear = screen.getByRole("button", { name: /^Clear/ });
+    expect(clear.textContent).toContain("Shift");
+    fireEvent.click(clear);
+    await act(async () => {});
+    expect(bodies()).toHaveLength(3);
+  });
+
+  it("has no box when nothing is logged", async () => {
+    const { api } = client([]);
+    await showTimeline(api);
+    expect(screen.queryByRole("textbox", { name: /^Filter/ })).toBeNull();
+  });
+
+  it("speaks Arabic", async () => {
+    const { api } = client();
+    await showTimeline(api, "ar");
+    const arBox = screen.getByRole("textbox", { name: new RegExp(`^${ar.timeline.filter.label}`) });
+    fireEvent.change(arBox, { target: { value: "!قرار " } });
+    await act(async () => {});
+    expect(bodies()).toEqual(["went with vendor B"]);
+    expect(screen.getByText("المعروض 1 من 3")).toBeTruthy();
   });
 });

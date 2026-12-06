@@ -935,3 +935,45 @@ bdi.entry-row-project {
   padding: 0;
   color: var(--text-muted);
 }
+
+/* The timeline's filter box (M1.10b): always shown above the days, with its key. */
+.timeline-filter {
+  margin-block-end: var(--space-3);
+}
+
+.timeline-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.timeline-filter-row > input {
+  flex: 1 1 240px;
+  min-inline-size: 0;
+}
+
+.timeline-filter-row > label,
+.timeline-filter-row > button {
+  font-size: var(--text-small);
+}
+
+.timeline-filter-notes {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+
+.timeline-filter-count {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+
+/* Empty, the count stays in the page so screen readers hear it when it fills. */
+.timeline-filter-count:empty,
+.timeline-filter-notes:empty {
+  margin: 0;
+}

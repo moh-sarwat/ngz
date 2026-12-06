@@ -71,6 +71,24 @@ describe("suggest", () => {
     expect(tokens("!risk")).toEqual(["!status at-risk"]);
   });
 
+  it("leaves the statuses out when asked, as the timeline's filter does", () => {
+    const token = tokenAt("!d", 2);
+    if (token === undefined) throw new Error("no token");
+    expect(suggest(words, token, "en", label, { statuses: false }).map((s) => s.token)).toEqual([
+      "!decision",
+    ]);
+  });
+
+  it("a type without a letter is offered by its key and labels only", () => {
+    const status = { key: "status", label: "Status", labelAr: "حالة", letter: "" };
+    const withStatus = { ...words, types: [{ ...status, loop: false, due: false }] };
+    const token = tokenAt("!s", 2);
+    if (token === undefined) throw new Error("no token");
+    expect(
+      suggest(withStatus, token, "en", label, { statuses: false }).map((s) => s.token),
+    ).toEqual(["!status"]);
+  });
+
   it("shows type labels in the app's language", () => {
     const token = tokenAt("!b", 2);
     if (token === undefined) throw new Error("no token");
