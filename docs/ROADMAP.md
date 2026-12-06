@@ -163,6 +163,13 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
       for a GNOME shortcut on Wayland.
 - [ ] **M1.13 Git backup.** Opt-in setting using the installed `git`; commits run in the
       background after saves and never slow one down; failures are shown, saving goes on.
+- [ ] **M1.15 Importance and related projects.** (ADR-0027, done before M1.14) Vault format 2:
+      optional `importance: high | normal | low` and `related: [slug]` in project files, with
+      the migration and tests; set both from the project screen, each with a key; a slug
+      rename rewrites `related` too.
+- [ ] **M1.16 Projects board.** (ADR-0027, done before M1.14) Project cards with status,
+      importance and open loops, ordered by last activity, name or importance, one key to
+      switch; places are `+tags`, found by the timeline filter and search.
 - [ ] **M1.14 `pnpm app` and end-to-end tests.** A local unpacked build to use daily;
       Playwright: first run → capture → project view, delete + undo, quick capture;
       Enter-to-disk (≤ 50 ms) and launch-to-typing (≤ 2 s) measured in the real app.
@@ -171,3 +178,7 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
 ## M2–M5
 
 Broken down at the start of each milestone, in plan mode, from `docs/SPEC.md`.
+
+After the M1 gate, placed when M2 is planned: **the Map** (ADR-0027 §5), a layout of the
+Projects board where cards light up as keywords are typed and lines show written and
+derived links between projects.
