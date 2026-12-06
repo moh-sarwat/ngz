@@ -19,5 +19,7 @@ export const AppSettingsFile = z.looseObject({
    * was closed (ADR-0029). Starting at login is not kept here: the system holds that.
    */
   closeNoteShown: z.boolean().optional(),
+  /** The vault folders with Git backup on (ADR-0032), as absolute paths on this computer. */
+  gitBackup: z.array(z.string().min(1)).optional(),
 });
 export type AppSettingsFile = z.infer<typeof AppSettingsFile>;

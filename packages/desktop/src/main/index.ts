@@ -6,6 +6,7 @@ import {
   type ApiEventPayload,
   type AppSettingsFile,
   CALL_CHANNEL,
+  NgzError,
   resolveShortcuts,
   type UiLanguage,
 } from "@ngz/contracts";
@@ -23,7 +24,9 @@ import { toAccelerator } from "./accelerator.js";
 import { contentType, resolveAppFile } from "./app-protocol.js";
 import { AppSettingsStore, resolveLanguage } from "./app-settings.js";
 import { AppTray } from "./app-tray.js";
+import { BackupSwitch } from "./backup-switch.js";
 import { closeNoteOnce } from "./close-note.js";
+import { GitBackup } from "./git-backup.js";
 import { type ApiHandlers, handleCall, sendEvent } from "./ipc.js";
 import {
   type LaunchData,
@@ -144,6 +147,7 @@ async function pickFolder(title: string): Promise<string | undefined> {
  */
 function startVaultSession(
   settings: AppSettingsStore,
+  backup: BackupSwitch,
   onRemapsChanged: (session: VaultSession<VaultService>) => void,
 ): VaultSession<VaultService> {
   const session: VaultSession<VaultService> = new VaultSession<VaultService>({
@@ -155,11 +159,13 @@ function startVaultSession(
         vault,
         onChanged: (paths) => {
           if (paths.includes("ngz.yaml")) onRemapsChanged(session);
+          backup.changed();
           sendToWindows("vault.changed", { paths });
         },
         log,
       }),
     onStatus: (status) => {
+      void backup.vaultOpened(status.state === "open" ? status.path : undefined);
       onRemapsChanged(session);
       sendToWindows("vault.switched", status);
     },
@@ -167,6 +173,37 @@ function startVaultSession(
   });
   void session.start();
   return session;
+}
+
+/**
+ * Git backup of the open vault (ADR-0032). Its status goes to the windows and the tray; a
+ * failed commit is in the status, never in the way of a save.
+ */
+function startBackup(settings: AppSettingsStore, onStatus: () => void): BackupSwitch {
+  return new BackupSwitch({
+    settings,
+    make: (vault, report) => new GitBackup({ vault, onStatus: report, log }),
+    onStatus: (status) => {
+      sendToWindows("backup.changed", status);
+      onStatus();
+    },
+    log,
+  });
+}
+
+/** Says why Git backup couldn't turn on, from the tray, where there is no page to say it. */
+async function showBackupFailed(settings: AppSettingsStore, error: unknown): Promise<void> {
+  const t = mainText(language(await settings.read()));
+  const code = error instanceof NgzError ? error.code : undefined;
+  const known = code === "GIT_NOT_FOUND" || code === "GIT_NESTED_REPO" || code === "GIT_FAILED";
+  await dialog.showMessageBox({
+    type: "warning",
+    title: t("backupFailed.title"),
+    message: t(`backupFailed.${known ? code : "other"}`),
+    // Git's own words, which say what to fix.
+    detail: code === "GIT_FAILED" && error instanceof Error ? error.message : "",
+    buttons: [t("backupFailed.ok")],
+  });
 }
 
 /** The UI's language. NGZ_LANGUAGE (en or ar) starts the app in it, for tests and review. */
@@ -183,6 +220,7 @@ function serveApi(
   startup: StartupReport,
   settings: AppSettingsStore,
   vault: VaultSession<VaultService>,
+  backup: BackupSwitch,
   quick: { key: QuickKey; window: QuickWindow },
   onLanguageChanged: () => void,
 ): void {
@@ -207,6 +245,14 @@ function serveApi(
       await vault.status();
       const remaps = vault.openNow?.shortcutRemaps ?? {};
       return { remaps, quickCapture: quick.key.sync(remaps) };
+    },
+    "backup.status": async () => {
+      await vault.status();
+      return backup.status();
+    },
+    "backup.set": async ({ on }) => {
+      await vault.vault();
+      return backup.set(on);
     },
     "quick.close": () => {
       quick.window.hide();
@@ -341,10 +387,11 @@ let captureFromLaunch: (() => void) | undefined;
 function startTray(options: {
   settings: AppSettingsStore;
   vault: () => VaultSession<VaultService>;
+  backup: BackupSwitch;
   openQuick: () => void;
   login: LoginItem;
 }): { refresh: () => void } {
-  const { settings, vault, login } = options;
+  const { settings, vault, backup, login } = options;
   let tray: AppTray | undefined;
   const update = async () => {
     if (tray === undefined) return;
@@ -353,6 +400,7 @@ function startTray(options: {
     tray.update(mainText(language(await settings.read())), {
       quickAccelerator: quickKey === undefined ? undefined : toAccelerator(quickKey.sequence),
       startAtLogin: login.supported ? await login.isOn() : undefined,
+      gitBackup: vault().openNow === undefined ? undefined : backup.status().state === "on",
     });
   };
   const refresh = () => {
@@ -366,6 +414,16 @@ function startTray(options: {
         void login
           .set(on)
           .catch((error: unknown) => log("could not change starting at login", error))
+          .finally(refresh);
+      },
+      setGitBackup: (on) => {
+        void backup
+          .set(on)
+          .catch((error: unknown) => {
+            log("could not change git backup", error);
+            return showBackupFailed(settings, error);
+          })
+          .catch((error: unknown) => log("the git backup note could not be shown", error))
           .finally(refresh);
       },
       quit: () => app.quit(),
@@ -402,14 +460,16 @@ function noteOnClose(settings: AppSettingsStore, vault: () => VaultSession<Vault
  * The windows are already closed by `will-quit`, so the app then exits directly: calling
  * `app.quit()` again from here is sometimes ignored, which left the app running.
  */
-function closeOnQuit(vault: VaultSession<VaultService>): void {
+function closeOnQuit(vault: VaultSession<VaultService>, backup: BackupSwitch): void {
   let closing = false;
   app.on("will-quit", (event) => {
     event.preventDefault();
     if (closing) return;
     closing = true;
-    void vault
+    // A backup commit that was waiting runs first, for at most a few seconds (ADR-0032).
+    void backup
       .close()
+      .then(() => vault.close())
       .catch((error: unknown) => log("closing the vault failed", error))
       .finally(() => app.exit(0));
   });
@@ -443,21 +503,23 @@ if (!app.requestSingleInstanceLock(launchData)) {
       const settings = new AppSettingsStore(join(app.getPath("userData"), "settings.json"), log);
       const quick = startQuickCapture(() => vault);
       let tray: { refresh: () => void } | undefined;
-      const vault = startVaultSession(settings, (session) => {
+      const backup = startBackup(settings, () => tray?.refresh());
+      const vault = startVaultSession(settings, backup, (session) => {
         quick.key.sync(session.openNow?.shortcutRemaps ?? {});
         tray?.refresh();
       });
       tray = startTray({
         settings,
         vault: () => vault,
+        backup,
         openQuick: quick.open,
         login: startLoginItem(),
       });
       quick.key.sync({});
       afterMainWindowClosed = () => noteOnClose(settings, () => vault);
       serveUi();
-      serveApi(startup, settings, vault, quick, () => tray?.refresh());
-      closeOnQuit(vault);
+      serveApi(startup, settings, vault, backup, quick, () => tray?.refresh());
+      closeOnQuit(vault, backup);
       lockDownSession();
       // Started at login, NGZ waits in the tray with no window.
       const atLogin = startedAtLogin(

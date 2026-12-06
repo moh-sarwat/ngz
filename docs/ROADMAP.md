@@ -189,6 +189,14 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
         (ADR-0031: NGZ leaves a note saying where it runs from; `NGZ_APP` overrides it).
 - [ ] **M1.13 Git backup.** Opt-in setting using the installed `git`; commits run in the
       background after saves and never slow one down; failures are shown, saving goes on.
+      Split into two PRs; the choices follow ADR-0032.
+  - [x] **M1.13a The backup.** Turning it on sets the repository up (`git init`, `.ngz/` in
+        `.gitignore`; a vault inside another repository is refused) and commits; then a
+        commit a minute after the last change, and on quit. Local only, nothing pushed. Kept
+        per vault on this computer; "Back up with Git" in the tray; `backup.status`,
+        `backup.set`, `backup.changed`.
+  - [ ] **M1.13b In the app.** A palette command with its own key, and a warning in the top
+        bar while commits are failing, with Git's words.
 - [ ] **M1.15 Importance and related projects.** (ADR-0027, done before M1.14) Vault format 2:
       optional `importance: high | normal | low` and `related: [slug]` in project files, with
       the migration and tests; set both from the project screen, each with a key; a slug

@@ -3,6 +3,7 @@
 // renderer validates outputs and event payloads, so both ends check what crosses the bridge.
 import { z } from "zod";
 import { UiLanguage } from "./app-settings.js";
+import { BackupStatus } from "./backup-status.js";
 import {
   CaptureHint,
   CapturePreview,
@@ -56,6 +57,20 @@ export const apiCalls = {
       remaps: z.record(z.string(), z.string()),
       quickCapture: z.enum(["on", "taken"]),
     }),
+  },
+  /** Whether the open vault is backed up with Git (ADR-0032). */
+  "backup.status": {
+    input: z.strictObject({}),
+    output: BackupStatus,
+  },
+  /**
+   * Turns Git backup on or off for the open vault, remembered on this computer. Turning it on
+   * sets the repository up and commits at once. It fails with `GIT_NOT_FOUND`,
+   * `GIT_NESTED_REPO`, `GIT_FAILED` or `VAULT_NOT_OPEN`, and backup stays off.
+   */
+  "backup.set": {
+    input: z.strictObject({ on: z.boolean() }),
+    output: BackupStatus,
   },
   /** Hides the quick-capture window (ADR-0029): after a save, or `Esc`. */
   "quick.close": {
@@ -406,6 +421,8 @@ export const apiEvents = {
   }),
   /** Another vault was opened, or the first one; everything read from the old one is stale. */
   "vault.switched": VaultStatus,
+  /** Git backup turned on or off, committed, or failed to commit (ADR-0032). */
+  "backup.changed": BackupStatus,
   /** The quick-capture window was just shown: the cursor goes back into its input. */
   "quick.shown": z.strictObject({}),
 } as const;
