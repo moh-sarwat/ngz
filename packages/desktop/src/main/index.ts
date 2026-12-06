@@ -162,6 +162,7 @@ function serveApi(
     "project.add": async (input) => (await vault.vault()).addProject(input),
     "project.list": async () => (await vault.vault()).projectList(),
     "project.view": async ({ slug }) => (await vault.vault()).projectView(slug),
+    "timeline.view": async () => (await vault.vault()).timelineView(),
     "project.setStatus": async (input) => (await vault.vault()).setStatus(input),
     "project.rename": async (input) => (await vault.vault()).renameProject(input),
     "entry.capture": async ({ text }) => (await vault.vault()).capture(text),

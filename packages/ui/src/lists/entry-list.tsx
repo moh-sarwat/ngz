@@ -137,9 +137,12 @@ export function EntryList({
   whenShown,
   onEdit,
   api,
+  showProject = false,
 }: {
   /** For `x`, `t`, `p` and `d`; without it those keys do nothing. */
   api?: ApiClient | undefined;
+  /** Each row shows its `#project`, where a list mixes projects (the timeline). */
+  showProject?: boolean;
   groups: readonly ListGroup[];
   /** The id of the list's title. */
   labelledBy: string;
@@ -392,6 +395,9 @@ export function EntryList({
           >
             <div className="entry-row-line">
               <span className="entry-row-type">{label(entry)}</span>
+              {showProject && entry.project !== undefined ? (
+                <bdi className="entry-row-project token" dir="ltr">{`#${entry.project}`}</bdi>
+              ) : null}
               {/* Open, the whole text shows below; the first line is not said twice. */}
               <span className="entry-row-body" dir="auto">
                 {expanded ? null : firstLine(entry.body)}

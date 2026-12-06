@@ -276,6 +276,20 @@ export class VaultService {
     };
   }
 
+  /**
+   * Every entry for the timeline (ADR-0026), newest first by when it happened, each with its
+   * type's labels and whether it is an open loop.
+   */
+  timelineView(): ApiOutput<"timeline.view"> {
+    const open = new Set(this.index.openLoops().map((e) => e.id));
+    return {
+      entries: this.index.entries().map((entry) => ({
+        ...this.withLabel(entry),
+        open: open.has(entry.id),
+      })),
+    };
+  }
+
   /** The newest entry in the vault as text to edit, or nothing when it has none. */
   async latest(): Promise<ApiOutput<"entry.latest">> {
     const newest = this.index.newestEntry();

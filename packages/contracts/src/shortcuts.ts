@@ -9,11 +9,19 @@
  * - `app`: anywhere in the app. Keys with Ctrl, Alt, Cmd or Mod also work while typing,
  *   except `undo`: a text box keeps `Ctrl/Cmd+Z` for undoing what was typed.
  * - `input`: while typing in the capture input.
- * - `list`, `project`, `review`: while navigating that kind of screen.
+ * - `list`, `project`, `timeline`, `review`: while navigating that kind of screen.
  * - `setup`: on the first-run screens. As with `app`, keys with Ctrl, Alt, Cmd or Mod also
  *   work while typing.
  */
-export type ShortcutWhere = "global" | "app" | "input" | "list" | "project" | "review" | "setup";
+export type ShortcutWhere =
+  | "global"
+  | "app"
+  | "input"
+  | "list"
+  | "project"
+  | "timeline"
+  | "review"
+  | "setup";
 
 export interface ShortcutAction {
   /** Stable id, used in `ngz.yaml` remaps and in the UI strings (`shortcuts.actions.<id>`). */
@@ -54,6 +62,7 @@ export const SHORTCUT_ACTIONS = [
   { id: "list.trash", keys: "Del", where: "list" },
   { id: "project.setStatus", keys: "S", where: "project" },
   { id: "project.rename", keys: "R", where: "project" },
+  { id: "timeline.when", keys: "W", where: "timeline" },
   { id: "vault.open", keys: "Mod+O", where: "setup" },
   { id: "vault.create", keys: "Mod+N", where: "setup" },
   { id: "setup.continue", keys: "Mod+Shift+Enter", where: "setup" },
