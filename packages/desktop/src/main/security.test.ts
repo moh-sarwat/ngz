@@ -6,6 +6,11 @@ import {
   isAllowedNavigation,
   isAllowedRequest,
   mainWindowOptions,
+  QUICK_HEIGHT,
+  QUICK_WIDTH,
+  quickWindowHeight,
+  quickWindowOptions,
+  quickWindowPosition,
 } from "./security.js";
 
 function directives(csp: string): Map<string, string[]> {
@@ -125,6 +130,30 @@ describe("mainWindowOptions", () => {
     });
     // The preload is the page's one way to the main process (it exposes only call and on).
     expect(prefs?.preload).toBe("/app/out/preload/index.cjs");
+  });
+});
+
+describe("the quick-capture window", () => {
+  it("is as locked down as the main window", () => {
+    const quick = quickWindowOptions("/p.cjs");
+    expect(quick.webPreferences).toEqual(mainWindowOptions("/p.cjs").webPreferences);
+    expect(quick).toMatchObject({
+      frame: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      show: false,
+    });
+  });
+
+  it("opens across the middle, a fifth of the way down the screen", () => {
+    const area = { x: 1920, y: 0, width: 1280, height: 1000 };
+    expect(quickWindowPosition(area, QUICK_WIDTH)).toEqual({ x: 1920 + 320, y: 200 });
+  });
+
+  it("follows its content's height, up to a limit", () => {
+    expect(quickWindowHeight(180.2)).toBe(181);
+    expect(quickWindowHeight(0)).toBe(1);
+    expect(quickWindowHeight(5000)).toBe(QUICK_HEIGHT.max);
   });
 });
 

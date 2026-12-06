@@ -7,10 +7,21 @@ import {
   type AppSettingsFile,
   CALL_CHANNEL,
 } from "@ngz/contracts";
-import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  protocol,
+  session,
+  shell,
+} from "electron";
 import { contentType, resolveAppFile } from "./app-protocol.js";
 import { AppSettingsStore, resolveLanguage } from "./app-settings.js";
 import { type ApiHandlers, handleCall, sendEvent } from "./ipc.js";
+import { QuickKey } from "./quick-key.js";
+import { QuickWindow } from "./quick-window.js";
 import {
   APP_ENTRY_URL,
   APP_SCHEME,
@@ -117,18 +128,27 @@ async function pickFolder(title: string): Promise<string | undefined> {
  * The app's vault (ADR-0022): NGZ_VAULT if set (for tests and review, not remembered), else
  * the one saved in the app's settings, else none until the first-run screen opens one.
  */
-function startVaultSession(settings: AppSettingsStore): VaultSession<VaultService> {
-  const session = new VaultSession<VaultService>({
+function startVaultSession(
+  settings: AppSettingsStore,
+  onRemapsChanged: (session: VaultSession<VaultService>) => void,
+): VaultSession<VaultService> {
+  const session: VaultSession<VaultService> = new VaultSession<VaultService>({
     settings,
     envVault: process.env.NGZ_VAULT,
     pickFolder,
     openVault: (vault) =>
       VaultService.open({
         vault,
-        onChanged: (paths) => sendToWindows("vault.changed", { paths }),
+        onChanged: (paths) => {
+          if (paths.includes("ngz.yaml")) onRemapsChanged(session);
+          sendToWindows("vault.changed", { paths });
+        },
         log,
       }),
-    onStatus: (status) => sendToWindows("vault.switched", status),
+    onStatus: (status) => {
+      onRemapsChanged(session);
+      sendToWindows("vault.switched", status);
+    },
     log,
   });
   void session.start();
@@ -140,6 +160,7 @@ function serveApi(
   startup: StartupReport,
   settings: AppSettingsStore,
   vault: VaultSession<VaultService>,
+  quick: { key: QuickKey; window: QuickWindow },
 ): void {
   // NGZ_LANGUAGE (en or ar) starts the app in that language, for tests and review.
   const language = (saved: AppSettingsFile) =>
@@ -154,7 +175,16 @@ function serveApi(
     }),
     "shortcuts.get": async () => {
       await vault.status();
-      return { remaps: vault.openNow?.shortcutRemaps ?? {} };
+      const remaps = vault.openNow?.shortcutRemaps ?? {};
+      return { remaps, quickCapture: quick.key.sync(remaps) };
+    },
+    "quick.close": () => {
+      quick.window.hide();
+      return {};
+    },
+    "quick.fit": ({ height }) => {
+      quick.window.fit(height);
+      return {};
     },
     "vault.status": () => vault.status(),
     "vault.open": ({ dialogTitle }) => vault.open(dialogTitle),
@@ -196,11 +226,48 @@ function serveApi(
   );
 }
 
-function createMainWindow(): BrowserWindow {
+const pageUrl = devUrl === undefined ? APP_ENTRY_URL : `${devUrl}/`;
+let mainWindow: BrowserWindow | undefined;
+
+/** Shows the main window, making it if it was closed. */
+function showMainWindow(): void {
+  if (mainWindow !== undefined) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+    return;
+  }
   const win = new BrowserWindow(mainWindowOptions(preloadPath));
+  mainWindow = win;
   win.once("ready-to-show", () => win.show());
-  void win.loadURL(devUrl === undefined ? APP_ENTRY_URL : `${devUrl}/`);
-  return win;
+  // The hidden quick-capture window keeps the app alive, so closing this one quits, as
+  // before (until the tray, M1.12b). macOS keeps the app running, as usual there.
+  win.on("closed", () => {
+    mainWindow = undefined;
+    if (process.platform !== "darwin") app.quit();
+  });
+  void win.loadURL(pageUrl);
+}
+
+/**
+ * The quick-capture key and window (ADR-0029). With no vault open there is nowhere to save,
+ * so the key shows the main window, where the first run opens one.
+ */
+function startQuickCapture(vault: () => VaultSession<VaultService>): {
+  key: QuickKey;
+  window: QuickWindow;
+} {
+  const quickWindow = new QuickWindow({ preloadPath, url: pageUrl, log });
+  const key = new QuickKey({
+    keys: globalShortcut,
+    action: () => {
+      if (vault().openNow === undefined) showMainWindow();
+      else void quickWindow.show().catch((error: unknown) => log("quick capture failed", error));
+    },
+    log,
+  });
+  app.on("will-quit", () => key.release());
+  return { key, window: quickWindow };
 }
 
 /**
@@ -224,12 +291,7 @@ function closeOnQuit(vault: VaultSession<VaultService>): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    const win = BrowserWindow.getAllWindows()[0];
-    if (win === undefined) return;
-    if (win.isMinimized()) win.restore();
-    win.focus();
-  });
+  app.on("second-instance", () => showMainWindow());
 
   app.on("window-all-closed", () => {
     if (process.platform !== "darwin") app.quit();
@@ -241,14 +303,18 @@ if (!app.requestSingleInstanceLock()) {
       const startup = checkSqlite();
       globalThis.ngzStartupReport = startup;
       const settings = new AppSettingsStore(join(app.getPath("userData"), "settings.json"), log);
-      const vault = startVaultSession(settings);
+      const quick = startQuickCapture(() => vault);
+      const vault = startVaultSession(settings, (session) =>
+        quick.key.sync(session.openNow?.shortcutRemaps ?? {}),
+      );
+      quick.key.sync({});
       serveUi();
-      serveApi(startup, settings, vault);
+      serveApi(startup, settings, vault, quick);
       closeOnQuit(vault);
       lockDownSession();
-      createMainWindow();
+      showMainWindow();
       app.on("activate", () => {
-        if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+        if (mainWindow === undefined) showMainWindow();
       });
     })
     .catch((error: unknown) => {

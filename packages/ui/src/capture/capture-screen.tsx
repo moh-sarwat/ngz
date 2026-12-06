@@ -7,6 +7,9 @@
 // `↑` in an empty input brings back the newest entry in the vault to edit (ADR-0023 §4):
 // `Enter` saves over it, `Esc` cancels and changes nothing. Today's entries sit below;
 // `e` on one of them opens it here the same way (ADR-0024), when the input is empty.
+//
+// The quick-capture window (ADR-0029) shows this screen without today's entries; there `Esc`
+// closes the window, and a save tells the window so it can close.
 import type {
   CaptureHint,
   CapturePreview,
@@ -55,13 +58,24 @@ interface Editing {
 /** Why nothing was opened to edit. */
 type NotOpened = "nothing" | "inputBusy";
 
+/** What the quick-capture window needs to hear from the screen (ADR-0029). */
+export interface QuickHooks {
+  /** Saved. `attention`: the result has something to read, so the window waits for Esc. */
+  readonly onSaved: (attention: boolean) => void;
+  /** `Esc` with nothing else to close. */
+  readonly onCancel: () => void;
+}
+
 export function CaptureScreen({
   api,
   draft = "",
   onDraftChange,
   editPath,
+  quick,
 }: {
   api: ApiClient;
+  /** Shown in the quick-capture window (ADR-0029). */
+  quick?: QuickHooks | undefined;
   /** Text typed and not saved when the screen was left; it comes back (ADR-0025 §7). */
   draft?: string;
   /** Told the text not saved yet; an entry being edited counts as none. */
@@ -86,6 +100,8 @@ export function CaptureScreen({
   latestText.current = text;
   const editingRef = useRef(editing);
   editingRef.current = editing;
+  const quickRef = useRef(quick);
+  quickRef.current = quick;
   // Each preview asked for gets a number; an answer to an older one is dropped.
   const previewSeq = useRef(0);
 
@@ -183,6 +199,7 @@ export function CaptureScreen({
       setAsk(undefined);
       setEditing(undefined);
       setSaved(done);
+      quickRef.current?.onSaved(needsAttention(done.hints) || done.warnings.length > 0);
     } catch (e) {
       setError(errorCode(e));
       // A project may have been made before the save failed: read the line again.
@@ -327,6 +344,7 @@ export function CaptureScreen({
   useShortcut("input.leave", () => {
     if (ask !== undefined) cancelAsk();
     else if (editing !== undefined) cancelEdit();
+    else if (quick !== undefined) quick.onCancel();
     else input.current?.blur();
   });
   useShortcut("input.focus", focusInput);
@@ -492,11 +510,13 @@ export function CaptureScreen({
         </div>
       )}
       {error === undefined ? null : <ErrorLine code={error} />}
-      <TodayList
-        api={api}
-        editingPath={editing?.path}
-        onEdit={(entry) => void editFromList(entry.path)}
-      />
+      {quick === undefined ? (
+        <TodayList
+          api={api}
+          editingPath={editing?.path}
+          onEdit={(entry) => void editFromList(entry.path)}
+        />
+      ) : null}
     </section>
   );
 }

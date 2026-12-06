@@ -1,6 +1,6 @@
 // The app window's security settings, as plain data and pure functions so they can be tested
 // without Electron (CLAUDE.md hard rules 5 and 6). index.ts applies them.
-import type { BrowserWindowConstructorOptions } from "electron";
+import type { BrowserWindowConstructorOptions, WebPreferences } from "electron";
 
 /** The built UI is served from this scheme, never from file:// (which can read any file). */
 export const APP_SCHEME = "ngz-app";
@@ -111,20 +111,67 @@ export function mainWindowOptions(preload: string): BrowserWindowConstructorOpti
     minHeight: 360,
     show: false,
     title: "NGZ",
-    webPreferences: {
-      preload,
-      contextIsolation: true,
-      nodeIntegration: false,
-      nodeIntegrationInWorker: false,
-      nodeIntegrationInSubFrames: false,
-      sandbox: true,
-      webSecurity: true,
-      allowRunningInsecureContent: false,
-      webviewTag: false,
-      navigateOnDragDrop: false,
-      safeDialogs: true,
-      // On Linux, Electron's spellchecker downloads dictionaries from the network (rule 5).
-      spellcheck: false,
-    },
+    webPreferences: webPreferences(preload),
+  };
+}
+
+/** The quick-capture window's width; its height follows its content (ADR-0029). */
+export const QUICK_WIDTH = 640;
+/** Its height before the page has measured itself, and the most it grows to. */
+export const QUICK_HEIGHT = { start: 120, max: 520 } as const;
+
+/**
+ * The quick-capture window (ADR-0029): small, with no frame, above other apps and out of the
+ * taskbar. The same locked-down page settings as the main window.
+ */
+export function quickWindowOptions(preload: string): BrowserWindowConstructorOptions {
+  return {
+    width: QUICK_WIDTH,
+    height: QUICK_HEIGHT.start,
+    useContentSize: true,
+    show: false,
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    title: "NGZ",
+    webPreferences: webPreferences(preload),
+  };
+}
+
+/** Where on the screen, in the middle across and a fifth of the way down, like a launcher. */
+export function quickWindowPosition(
+  workArea: { x: number; y: number; width: number; height: number },
+  width: number,
+): { x: number; y: number } {
+  return {
+    x: Math.round(workArea.x + (workArea.width - width) / 2),
+    y: Math.round(workArea.y + workArea.height / 5),
+  };
+}
+
+/** The window's height for content of `height` CSS pixels: never 0, never off the screen. */
+export function quickWindowHeight(height: number): number {
+  return Math.min(Math.max(Math.ceil(height), 1), QUICK_HEIGHT.max);
+}
+
+function webPreferences(preload: string): WebPreferences {
+  return {
+    preload,
+    contextIsolation: true,
+    nodeIntegration: false,
+    nodeIntegrationInWorker: false,
+    nodeIntegrationInSubFrames: false,
+    sandbox: true,
+    webSecurity: true,
+    allowRunningInsecureContent: false,
+    webviewTag: false,
+    navigateOnDragDrop: false,
+    safeDialogs: true,
+    // On Linux, Electron's spellchecker downloads dictionaries from the network (rule 5).
+    spellcheck: false,
   };
 }

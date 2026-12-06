@@ -46,11 +46,26 @@ export const apiCalls = {
   /**
    * Shortcut remaps from the open vault's ngz.yaml, as written (`{action-id: keys}`). Empty
    * when no vault is open. The UI resolves them against the registry (ADR-0021); a
-   * `vault.changed` event naming `ngz.yaml` means they may have changed.
+   * `vault.changed` event naming `ngz.yaml` means they may have changed. `quickCapture` says
+   * whether the quick-capture key works from other apps: `taken` when the system or another
+   * app holds it (ADR-0029).
    */
   "shortcuts.get": {
     input: z.strictObject({}),
-    output: z.strictObject({ remaps: z.record(z.string(), z.string()) }),
+    output: z.strictObject({
+      remaps: z.record(z.string(), z.string()),
+      quickCapture: z.enum(["on", "taken"]),
+    }),
+  },
+  /** Hides the quick-capture window (ADR-0029): after a save, or `Esc`. */
+  "quick.close": {
+    input: z.strictObject({}),
+    output: z.strictObject({}),
+  },
+  /** Fits the quick-capture window's height to its content, in CSS pixels. */
+  "quick.fit": {
+    input: z.strictObject({ height: z.number().int().min(1).max(4000) }),
+    output: z.strictObject({}),
   },
   /** Facts about the running app, for the About screen and support. */
   "app.info": {
@@ -383,6 +398,8 @@ export const apiEvents = {
   }),
   /** Another vault was opened, or the first one; everything read from the old one is stale. */
   "vault.switched": VaultStatus,
+  /** The quick-capture window was just shown: the cursor goes back into its input. */
+  "quick.shown": z.strictObject({}),
 } as const;
 
 export type ApiMethod = keyof typeof apiCalls;

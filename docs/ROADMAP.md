@@ -178,6 +178,13 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
 - [ ] **M1.12 Quick capture.** `Ctrl+Alt+N` (remappable) opens a small input from any app;
       `Enter` saves and closes, `Esc` cancels; tray icon. `ngz capture` opens the same window,
       for a GNOME shortcut on Wayland.
+      Split into three PRs; the choices follow ADR-0029.
+  - [x] **M1.12a The window and the key.** `Ctrl+Alt+N` (remappable, one key with a
+        modifier) opens the capture input alone over any app; "Saved to #project" for 0.6 s,
+        then it closes; `Esc` cancels; a warning when another app holds the key.
+  - [ ] **M1.12b Tray.** Tray icon (Open, Quick capture, Quit); closing the main window keeps
+        NGZ in the tray, with a note the first time; "Start NGZ when I log in", off by default.
+  - [ ] **M1.12c `ngz capture`.** Opens the quick-capture window, starting NGZ if needed.
 - [ ] **M1.13 Git backup.** Opt-in setting using the installed `git`; commits run in the
       background after saves and never slow one down; failures are shown, saving goes on.
 - [ ] **M1.15 Importance and related projects.** (ADR-0027, done before M1.14) Vault format 2:

@@ -131,7 +131,12 @@ export function useShortcutRunner(): Pick<Registry, "has" | "run"> {
   return registry;
 }
 
-const DEFAULTS = resolveShortcuts({});
+/** The keys in force, and whether the quick-capture key could be held from other apps. */
+export interface KeysInForce extends ResolvedShortcuts {
+  readonly quickCaptureTaken: boolean;
+}
+
+const DEFAULTS: KeysInForce = { ...resolveShortcuts({}), quickCaptureTaken: false };
 
 /**
  * The keys in force: the defaults, then the open vault's remaps once they arrive, read again
@@ -140,8 +145,8 @@ const DEFAULTS = resolveShortcuts({});
 export function useResolvedShortcuts(
   api: ApiClient | undefined,
   log: (error: unknown) => void = (error) => console.error(error),
-): ResolvedShortcuts {
-  const [resolved, setResolved] = useState<ResolvedShortcuts>(DEFAULTS);
+): KeysInForce {
+  const [resolved, setResolved] = useState<KeysInForce>(DEFAULTS);
   const logRef = useRef(log);
   logRef.current = log;
   useEffect(() => {
@@ -149,8 +154,9 @@ export function useResolvedShortcuts(
     let live = true;
     const load = () =>
       api.call("shortcuts.get", {}).then(
-        ({ remaps }) => {
-          if (live) setResolved(resolveShortcuts(remaps));
+        ({ remaps, quickCapture }) => {
+          if (!live) return;
+          setResolved({ ...resolveShortcuts(remaps), quickCaptureTaken: quickCapture === "taken" });
         },
         (error: unknown) => logRef.current(error),
       );

@@ -170,6 +170,17 @@ export const en = {
     },
   },
   /** The bar at the top that goes between screens; each button shows its keys. */
+  /** The quick-capture window, opened from any app (ADR-0029). */
+  quick: {
+    /** The window's title, seen when switching windows. */
+    title: "NGZ quick capture",
+    /** Before the key that saves. */
+    save: "Save",
+    /** Before Esc, while the line is being written. */
+    cancel: "Cancel",
+    /** Before Esc, once saved with something to read. */
+    close: "Close",
+  },
   nav: {
     label: "Screens",
     /** Opens the command palette; its keys follow. */
@@ -512,6 +523,11 @@ export const en = {
         "NGZ can't read these keys. Write them as on an English keyboard, like Ctrl+K or G P.",
       /** The name of the action that has the keys follows this text. */
       KEYS_TAKEN: "these keys already belong to",
+      GLOBAL_NEEDS_MODIFIER:
+        "this key works from every app, so it needs Ctrl, Alt or Cmd and one other key, like Ctrl+Alt+N.",
+      /** The quick-capture key, as written, follows this text. */
+      quickTaken:
+        "Quick capture is off: another app or the system already uses its key. Choose another key for capture.quick under shortcuts in ngz.yaml. The key:",
     },
   },
 } as const;

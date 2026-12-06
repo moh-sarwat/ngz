@@ -24,6 +24,7 @@ import { ActionKeys, CheatSheet, Keys } from "./shortcuts/cheat-sheet.js";
 import {
   isMac,
   ShortcutProvider,
+  useBinding,
   useResolvedShortcuts,
   useShortcut,
 } from "./shortcuts/shortcuts.js";
@@ -34,7 +35,13 @@ export function App({ api, mac = isMac() }: { api: ApiClient | undefined; mac?: 
   const shortcuts = useResolvedShortcuts(api);
   return (
     <ShortcutProvider bindings={shortcuts.bindings} mac={mac}>
-      <Shell api={api} bindings={shortcuts.bindings} warnings={shortcuts.warnings} mac={mac} />
+      <Shell
+        api={api}
+        bindings={shortcuts.bindings}
+        warnings={shortcuts.warnings}
+        quickTaken={shortcuts.quickCaptureTaken}
+        mac={mac}
+      />
     </ShortcutProvider>
   );
 }
@@ -43,11 +50,14 @@ function Shell({
   api,
   bindings,
   warnings,
+  quickTaken,
   mac,
 }: {
   api: ApiClient | undefined;
   bindings: readonly ShortcutBinding[];
   warnings: readonly ShortcutRemapWarning[];
+  /** The quick-capture key is held by another app (ADR-0029). */
+  quickTaken: boolean;
   mac: boolean;
 }) {
   const { i18n } = useTranslation();
@@ -87,6 +97,7 @@ function Shell({
       <Home
         api={api}
         warnings={warnings}
+        quickTaken={quickTaken}
         vaultOpen={status?.state === "open"}
         sheetOpen={sheetOpen}
       />
@@ -120,11 +131,13 @@ function ShortcutHint({ help, mac }: { help: ShortcutBinding; mac: boolean }) {
 function Home({
   api,
   warnings,
+  quickTaken,
   vaultOpen,
   sheetOpen,
 }: {
   api: ApiClient | undefined;
   warnings: readonly ShortcutRemapWarning[];
+  quickTaken: boolean;
   vaultOpen: boolean;
   /** The cheat sheet is over the page: the palette can't open behind it. */
   sheetOpen: boolean;
@@ -153,6 +166,7 @@ function Home({
         </p>
       ) : null}
       {warnings.length > 0 ? <RemapWarnings warnings={warnings} /> : null}
+      {quickTaken ? <QuickKeyTaken /> : null}
       {api !== undefined && vaultOpen ? <Screens api={api} sheetOpen={sheetOpen} /> : null}
     </>
   );
@@ -370,5 +384,19 @@ function RemapWarnings({ warnings }: { warnings: readonly ShortcutRemapWarning[]
         ))}
       </ul>
     </section>
+  );
+}
+
+/** The quick-capture key could not be held: another app or the system has it (ADR-0029). */
+function QuickKeyTaken() {
+  const { t } = useTranslation();
+  const { binding } = useBinding("capture.quick");
+  return (
+    <p className="warning" role="status">
+      {t("shortcuts.warnings.quickTaken")}{" "}
+      <bdi className="error-code" dir="ltr">
+        {binding?.keys}
+      </bdi>
+    </p>
   );
 }

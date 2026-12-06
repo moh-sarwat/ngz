@@ -118,6 +118,19 @@ describe("resolveShortcuts", () => {
     expect(keysOf(r, "input.focus")).toBe("N");
   });
 
+  it("keeps the quick-capture key unless the remap is one key with Ctrl, Alt, Cmd or Mod", () => {
+    for (const keys of ["N", "Shift+N", "Ctrl+Alt+N Q"]) {
+      const r = resolveShortcuts({ "capture.quick": keys });
+      expect(r.warnings).toEqual([
+        { code: "GLOBAL_NEEDS_MODIFIER", action: "capture.quick", keys },
+      ]);
+      expect(keysOf(r, "capture.quick")).toBe("Ctrl+Alt+N");
+    }
+    for (const keys of ["Alt+Space", "Mod+Shift+J", "Cmd+F5"]) {
+      expect(resolveShortcuts({ "capture.quick": keys }).warnings).toEqual([]);
+    }
+  });
+
   it("refuses a single key that starts a two-key sequence", () => {
     const r = resolveShortcuts({ "search.open": "G" });
     expect(r.warnings).toMatchObject([{ code: "KEYS_TAKEN", takenBy: "go.capture" }]);

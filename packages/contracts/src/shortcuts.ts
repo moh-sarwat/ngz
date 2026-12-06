@@ -307,6 +307,8 @@ export interface ShortcutBinding {
 export type ShortcutRemapWarning =
   | { readonly code: "UNKNOWN_ACTION"; readonly action: string; readonly keys: string }
   | { readonly code: "UNREADABLE_KEYS"; readonly action: ShortcutId; readonly keys: string }
+  /** A key used from any app must be one key with Ctrl, Alt, Cmd or Mod (ADR-0029). */
+  | { readonly code: "GLOBAL_NEEDS_MODIFIER"; readonly action: ShortcutId; readonly keys: string }
   | {
       readonly code: "KEYS_TAKEN";
       readonly action: ShortcutId;
@@ -348,6 +350,11 @@ export function resolveShortcuts(remaps: Readonly<Record<string, string>>): Reso
     const at = bindings.findIndex((b) => b.id === action);
     const current = bindings[at];
     if (current === undefined) continue;
+    // It takes the key from every other app, so not a plain key or a sequence (ADR-0029).
+    if (current.where === "global" && (sequence.length !== 1 || !hasCommandModifier(sequence))) {
+      warnings.push({ code: "GLOBAL_NEEDS_MODIFIER", action, keys });
+      continue;
+    }
     bindings[at] = { ...current, keys: keys.trim(), sequence, remapped: true };
   }
   // Clashes: a remapped key loses to the one it clashes with, so defaults never move. When
