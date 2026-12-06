@@ -8,6 +8,7 @@ const info = { version: "1.2.3", platform: "linux", sqlite: { version: "3.50.0",
 function setup(run: ApiHandlers["app.info"] = () => info) {
   const handlers: ApiHandlers = {
     "app.info": vi.fn(run),
+    "app.quit": vi.fn(() => ({})),
     "settings.get": vi.fn(() => ({ language: "en" as const })),
     "settings.set": vi.fn(() => ({ language: "en" as const })),
     "shortcuts.get": vi.fn(() => ({ remaps: {}, quickCapture: "on" as const })),

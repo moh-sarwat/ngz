@@ -47,6 +47,7 @@ export const SHORTCUT_ACTIONS = [
   { id: "go.problems", keys: "G X", where: "app" },
   { id: "language.switch", keys: "Mod+Shift+L", where: "app" },
   { id: "undo", keys: "Mod+Z", where: "app" },
+  { id: "app.quit", keys: "Mod+Q", where: "app" },
   { id: "entry.save", keys: "Enter", where: "input" },
   { id: "entry.newLine", keys: "Shift+Enter", where: "input" },
   { id: "entry.acceptChips", keys: "Tab", where: "input" },

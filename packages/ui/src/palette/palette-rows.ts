@@ -27,6 +27,7 @@ export const PALETTE_ACTIONS = [
   "undo",
   "language.switch",
   "help.shortcuts",
+  "app.quit",
 ] as const satisfies readonly ShortcutId[];
 
 /** A command the palette lists: an action, or "New project" (the picker's form, `g p` `Alt+Enter`). */

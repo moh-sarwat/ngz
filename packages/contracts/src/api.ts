@@ -67,6 +67,14 @@ export const apiCalls = {
     input: z.strictObject({ height: z.number().int().min(1).max(4000) }),
     output: z.strictObject({}),
   },
+  /**
+   * Quits NGZ (`Mod+Q`, ADR-0029). Closing the main window only hides NGZ in the tray, so
+   * this is how the keyboard ends the app.
+   */
+  "app.quit": {
+    input: z.strictObject({}),
+    output: z.strictObject({}),
+  },
   /** Facts about the running app, for the About screen and support. */
   "app.info": {
     input: z.strictObject({}),

@@ -6,6 +6,8 @@ import {
   type ApiEventPayload,
   type AppSettingsFile,
   CALL_CHANNEL,
+  resolveShortcuts,
+  type UiLanguage,
 } from "@ngz/contracts";
 import {
   app,
@@ -17,9 +19,14 @@ import {
   session,
   shell,
 } from "electron";
+import { toAccelerator } from "./accelerator.js";
 import { contentType, resolveAppFile } from "./app-protocol.js";
 import { AppSettingsStore, resolveLanguage } from "./app-settings.js";
+import { AppTray } from "./app-tray.js";
+import { closeNoteOnce } from "./close-note.js";
 import { type ApiHandlers, handleCall, sendEvent } from "./ipc.js";
+import { type LoginItem, loginItem, startedAtLogin } from "./login-item.js";
+import { mainText } from "./main-i18n.js";
 import { QuickKey } from "./quick-key.js";
 import { QuickWindow } from "./quick-window.js";
 import {
@@ -33,6 +40,7 @@ import {
   uiOrigin,
 } from "./security.js";
 import { checkSqlite, type StartupReport } from "./startup-check.js";
+import { keyText } from "./tray-menu.js";
 import { VaultService } from "./vault-service.js";
 import { VaultSession } from "./vault-session.js";
 
@@ -155,19 +163,35 @@ function startVaultSession(
   return session;
 }
 
+/** The UI's language. NGZ_LANGUAGE (en or ar) starts the app in it, for tests and review. */
+function language(saved: AppSettingsFile): UiLanguage {
+  return resolveLanguage(
+    process.env.NGZ_LANGUAGE,
+    saved.language,
+    app.getPreferredSystemLanguages(),
+  );
+}
+
 /** Answers the UI's calls. Each call is checked by handleCall before its handler runs. */
 function serveApi(
   startup: StartupReport,
   settings: AppSettingsStore,
   vault: VaultSession<VaultService>,
   quick: { key: QuickKey; window: QuickWindow },
+  onLanguageChanged: () => void,
 ): void {
-  // NGZ_LANGUAGE (en or ar) starts the app in that language, for tests and review.
-  const language = (saved: AppSettingsFile) =>
-    resolveLanguage(process.env.NGZ_LANGUAGE, saved.language, app.getPreferredSystemLanguages());
   const handlers: ApiHandlers = {
     "settings.get": async () => ({ language: language(await settings.read()) }),
-    "settings.set": async (changes) => ({ language: language(await settings.update(changes)) }),
+    "settings.set": async (changes) => {
+      const saved = language(await settings.update(changes));
+      // The tray speaks the UI's language.
+      onLanguageChanged();
+      return { language: saved };
+    },
+    "app.quit": () => {
+      app.quit();
+      return {};
+    },
     "app.info": () => ({
       version: app.getVersion(),
       platform: process.platform,
@@ -228,6 +252,10 @@ function serveApi(
 
 const pageUrl = devUrl === undefined ? APP_ENTRY_URL : `${devUrl}/`;
 let mainWindow: BrowserWindow | undefined;
+/** Set once NGZ is quitting, so the windows closing then are not taken for the user's close. */
+let quitting = false;
+/** Runs when the user closes the main window: the note, the first time. Set at start. */
+let afterMainWindowClosed = (): void => {};
 
 /** Shows the main window, making it if it was closed. */
 function showMainWindow(): void {
@@ -240,11 +268,10 @@ function showMainWindow(): void {
   const win = new BrowserWindow(mainWindowOptions(preloadPath));
   mainWindow = win;
   win.once("ready-to-show", () => win.show());
-  // The hidden quick-capture window keeps the app alive, so closing this one quits, as
-  // before (until the tray, M1.12b). macOS keeps the app running, as usual there.
+  // Closing the window keeps NGZ running in the tray (ADR-0029), so the key still works.
   win.on("closed", () => {
     mainWindow = undefined;
-    if (process.platform !== "darwin") app.quit();
+    if (!quitting) afterMainWindowClosed();
   });
   void win.loadURL(pageUrl);
 }
@@ -256,18 +283,94 @@ function showMainWindow(): void {
 function startQuickCapture(vault: () => VaultSession<VaultService>): {
   key: QuickKey;
   window: QuickWindow;
+  open: () => void;
 } {
   const quickWindow = new QuickWindow({ preloadPath, url: pageUrl, log });
-  const key = new QuickKey({
-    keys: globalShortcut,
-    action: () => {
-      if (vault().openNow === undefined) showMainWindow();
-      else void quickWindow.show().catch((error: unknown) => log("quick capture failed", error));
-    },
-    log,
-  });
+  const open = () => {
+    if (vault().openNow === undefined) showMainWindow();
+    else void quickWindow.show().catch((error: unknown) => log("quick capture failed", error));
+  };
+  const key = new QuickKey({ keys: globalShortcut, action: open, log });
   app.on("will-quit", () => key.release());
-  return { key, window: quickWindow };
+  return { key, window: quickWindow, open };
+}
+
+/** Whether NGZ starts at login (ADR-0029): set by the system, so nothing is kept here. */
+function startLoginItem(): LoginItem {
+  return loginItem({
+    platform: process.platform,
+    system: app,
+    command: {
+      // An AppImage runs from a folder that changes each time; APPIMAGE is the file itself.
+      exec: process.env.APPIMAGE ?? process.execPath,
+      // Unpackaged, Electron needs the app's folder to know what to run.
+      args: app.isPackaged ? [] : [app.getAppPath()],
+    },
+    autostartDir: join(app.getPath("appData"), "autostart"),
+  });
+}
+
+/**
+ * The tray icon and its menu (ADR-0029). `refresh` builds the menu again, for a new language,
+ * quick-capture key or login setting. Where the system has no tray, NGZ runs on without one.
+ */
+function startTray(options: {
+  settings: AppSettingsStore;
+  vault: () => VaultSession<VaultService>;
+  openQuick: () => void;
+  login: LoginItem;
+}): { refresh: () => void } {
+  const { settings, vault, login } = options;
+  let tray: AppTray | undefined;
+  const update = async () => {
+    if (tray === undefined) return;
+    const remaps = vault().openNow?.shortcutRemaps ?? {};
+    const quickKey = resolveShortcuts(remaps).bindings.find((b) => b.id === "capture.quick");
+    tray.update(mainText(language(await settings.read())), {
+      quickAccelerator: quickKey === undefined ? undefined : toAccelerator(quickKey.sequence),
+      startAtLogin: login.supported ? await login.isOn() : undefined,
+    });
+  };
+  const refresh = () => {
+    void update().catch((error: unknown) => log("the tray menu could not be updated", error));
+  };
+  try {
+    tray = new AppTray({
+      open: showMainWindow,
+      quick: options.openQuick,
+      setStartAtLogin: (on) => {
+        void login
+          .set(on)
+          .catch((error: unknown) => log("could not change starting at login", error))
+          .finally(refresh);
+      },
+      quit: () => app.quit(),
+    });
+  } catch (error) {
+    log("the tray icon could not be shown", error);
+  }
+  refresh();
+  return { refresh };
+}
+
+/** The note shown the first time the main window is closed (ADR-0029). */
+function noteOnClose(settings: AppSettingsStore, vault: () => VaultSession<VaultService>): void {
+  const mac = process.platform === "darwin";
+  void (async () => {
+    const remaps = vault().openNow?.shortcutRemaps ?? {};
+    const choice = await closeNoteOnce({
+      settings,
+      dialog: {
+        show: async (options) =>
+          (await dialog.showMessageBox({ type: "info", ...options })).response,
+      },
+      t: mainText(language(await settings.read())),
+      quickKey: keyText(remaps, "capture.quick", mac) ?? "",
+      quitKey: keyText(remaps, "app.quit", mac) ?? "",
+      log,
+    });
+    if (choice === "quit") app.quit();
+  })().catch((error: unknown) => log("the close note could not be shown", error));
 }
 
 /**
@@ -293,8 +396,11 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on("second-instance", () => showMainWindow());
 
-  app.on("window-all-closed", () => {
-    if (process.platform !== "darwin") app.quit();
+  // NGZ keeps running in the tray with no window open (ADR-0029); it quits from the tray menu,
+  // `Mod+Q` or the close note.
+  app.on("window-all-closed", () => {});
+  app.on("before-quit", () => {
+    quitting = true;
   });
 
   app
@@ -304,15 +410,30 @@ if (!app.requestSingleInstanceLock()) {
       globalThis.ngzStartupReport = startup;
       const settings = new AppSettingsStore(join(app.getPath("userData"), "settings.json"), log);
       const quick = startQuickCapture(() => vault);
-      const vault = startVaultSession(settings, (session) =>
-        quick.key.sync(session.openNow?.shortcutRemaps ?? {}),
-      );
+      let tray: { refresh: () => void } | undefined;
+      const vault = startVaultSession(settings, (session) => {
+        quick.key.sync(session.openNow?.shortcutRemaps ?? {});
+        tray?.refresh();
+      });
+      tray = startTray({
+        settings,
+        vault: () => vault,
+        openQuick: quick.open,
+        login: startLoginItem(),
+      });
       quick.key.sync({});
+      afterMainWindowClosed = () => noteOnClose(settings, () => vault);
       serveUi();
-      serveApi(startup, settings, vault, quick);
+      serveApi(startup, settings, vault, quick, () => tray?.refresh());
       closeOnQuit(vault);
       lockDownSession();
-      showMainWindow();
+      // Started at login, NGZ waits in the tray with no window.
+      const atLogin = startedAtLogin(
+        process.argv,
+        process.platform,
+        () => app.getLoginItemSettings().wasOpenedAtLogin,
+      );
+      if (!atLogin) showMainWindow();
       app.on("activate", () => {
         if (mainWindow === undefined) showMainWindow();
       });
