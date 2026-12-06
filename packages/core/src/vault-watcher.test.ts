@@ -119,10 +119,20 @@ describe("watchVault", { timeout: 15_000 }, () => {
     await start((paths) => {
       if (paths.includes("entries/bad.md")) throw new Error("boom");
     });
-    await write("entries/bad.md");
-    // macOS can report one write twice (added, then changed), each time in its own batch, so
-    // onChange may fail more than once. Waiting for exactly one error could then wait forever.
-    await waitFor(() => expect(errors.length).toBeGreaterThan(0));
+    // macOS can miss a write made just after watching began (CI, 4 and 6 Dec 2026), so the
+    // file is written again every 500 ms until an error comes: far apart enough for the
+    // watcher's settle time to pass, which each new event restarts. macOS can also report one
+    // write twice (added, then changed), each time in its own batch, so onChange may fail
+    // more than once: the test waits for at least one error, not exactly one.
+    let n = 0;
+    let lastWrite = 0;
+    await waitFor(async () => {
+      if (errors.length === 0 && Date.now() - lastWrite >= 500) {
+        lastWrite = Date.now();
+        await write("entries/bad.md", `x${n++}`);
+      }
+      expect(errors.length).toBeGreaterThan(0);
+    });
     expect(errors.every((e) => e instanceof Error && e.message === "boom")).toBe(true);
     await write("entries/good.md");
     await waitFor(() => expect(seen()).toContain("entries/good.md"));
