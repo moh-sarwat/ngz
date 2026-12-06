@@ -40,6 +40,10 @@ export const NgzErrorCode = z.enum([
   "API_SENDER_REFUSED",
   /** A call failed with an error that is not an NgzError; details are in the app's log. */
   "API_FAILED",
+  /** `ngz capture` could not tell where NGZ is: it has not been opened on this computer yet. */
+  "APP_NOT_FOUND",
+  /** `ngz capture` found where NGZ is, but starting it failed (moved, deleted, not allowed). */
+  "APP_START_FAILED",
 ]);
 export type NgzErrorCode = z.infer<typeof NgzErrorCode>;
 

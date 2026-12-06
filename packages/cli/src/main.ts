@@ -3,6 +3,7 @@
 import { parseArgs } from "node:util";
 import { NgzError } from "@ngz/contracts";
 import { add } from "./commands/add.js";
+import { capture } from "./commands/capture.js";
 import { doctor } from "./commands/doctor.js";
 import { init } from "./commands/init.js";
 import { ls } from "./commands/ls.js";
@@ -28,6 +29,9 @@ Usage:
   ngz project rename <old> <new>
                         Change a project's slug in its file and every entry;
                         the old slug stays as an alias
+  ngz capture           Open NGZ's quick-capture window, starting NGZ if needed;
+                        bind it to a keyboard shortcut (GNOME on Wayland).
+                        Uses the NGZ opened last, or the program in $NGZ_APP
 
 Options:
   --vault <folder>      The vault to use. Default: $NGZ_VAULT, else the nearest folder,
@@ -77,6 +81,8 @@ export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
           await findVault(values.vault, io),
           io,
         );
+      case "capture":
+        return await capture(args, values.vault, io);
       case "doctor":
         return await doctor(args, await findVault(values.vault, io), io);
       case "reindex":

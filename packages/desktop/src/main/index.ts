@@ -25,7 +25,13 @@ import { AppSettingsStore, resolveLanguage } from "./app-settings.js";
 import { AppTray } from "./app-tray.js";
 import { closeNoteOnce } from "./close-note.js";
 import { type ApiHandlers, handleCall, sendEvent } from "./ipc.js";
-import { type LoginItem, loginItem, startedAtLogin } from "./login-item.js";
+import {
+  type LaunchData,
+  secondLaunchWantsCapture,
+  wantsCapture,
+  writeLaunchNote,
+} from "./launch-note.js";
+import { type LaunchCommand, type LoginItem, loginItem, startedAtLogin } from "./login-item.js";
 import { mainText } from "./main-i18n.js";
 import { QuickKey } from "./quick-key.js";
 import { QuickWindow } from "./quick-window.js";
@@ -295,20 +301,38 @@ function startQuickCapture(vault: () => VaultSession<VaultService>): {
   return { key, window: quickWindow, open };
 }
 
+/** How to start this NGZ again: for the login item and for `ngz capture`'s note. */
+function launchCommand(): LaunchCommand {
+  return {
+    // An AppImage runs from a folder that changes each time; APPIMAGE is the file itself.
+    exec: process.env.APPIMAGE ?? process.execPath,
+    // Unpackaged, Electron needs the app's folder to know what to run.
+    args: app.isPackaged ? [] : [app.getAppPath()],
+  };
+}
+
 /** Whether NGZ starts at login (ADR-0029): set by the system, so nothing is kept here. */
 function startLoginItem(): LoginItem {
   return loginItem({
     platform: process.platform,
     system: app,
-    command: {
-      // An AppImage runs from a folder that changes each time; APPIMAGE is the file itself.
-      exec: process.env.APPIMAGE ?? process.execPath,
-      // Unpackaged, Electron needs the app's folder to know what to run.
-      args: app.isPackaged ? [] : [app.getAppPath()],
-    },
+    command: launchCommand(),
     autostartDir: join(app.getPath("appData"), "autostart"),
   });
 }
+
+/**
+ * `ngz capture` (ADR-0031): leaves a note saying where NGZ runs from, so the command can start
+ * it. A failure is logged: NGZ works without it, and the command says to open NGZ once.
+ */
+function leaveLaunchNote(): void {
+  void writeLaunchNote(app.getPath("userData"), launchCommand()).catch((error: unknown) =>
+    log("writing the launch note failed", error),
+  );
+}
+
+/** Opens quick capture once the vault NGZ opens at start is ready, for `--capture`. */
+let captureFromLaunch: (() => void) | undefined;
 
 /**
  * The tray icon and its menu (ADR-0029). `refresh` builds the menu again, for a new language,
@@ -391,10 +415,18 @@ function closeOnQuit(vault: VaultSession<VaultService>): void {
   });
 }
 
-if (!app.requestSingleInstanceLock()) {
+const launchData: LaunchData = { capture: wantsCapture(process.argv) };
+if (!app.requestSingleInstanceLock(launchData)) {
   app.quit();
 } else {
-  app.on("second-instance", () => showMainWindow());
+  // A second launch hands over to this one: `ngz capture` opens quick capture, else the window.
+  app.on("second-instance", (_event, argv, _cwd, data) => {
+    if (captureFromLaunch !== undefined && secondLaunchWantsCapture(argv, data)) {
+      captureFromLaunch();
+    } else {
+      showMainWindow();
+    }
+  });
 
   // NGZ keeps running in the tray with no window open (ADR-0029); it quits from the tray menu,
   // `Mod+Q` or the close note.
@@ -433,7 +465,11 @@ if (!app.requestSingleInstanceLock()) {
         process.platform,
         () => app.getLoginItemSettings().wasOpenedAtLogin,
       );
-      if (!atLogin) showMainWindow();
+      // The vault opens in the background; quick capture waits for it, so it has somewhere to save.
+      captureFromLaunch = () => void vault.status().then(quick.open);
+      if (launchData.capture) captureFromLaunch();
+      else if (!atLogin) showMainWindow();
+      leaveLaunchNote();
       app.on("activate", () => {
         if (mainWindow === undefined) showMainWindow();
       });

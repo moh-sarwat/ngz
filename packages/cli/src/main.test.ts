@@ -38,6 +38,10 @@ async function ngz(
     cwd: options.cwd ?? tmp,
     env: options.env ?? {},
     now: () => NOW,
+    platform: "linux",
+    home: join(tmp, "home"),
+    // ngz capture has its own tests; no other command starts a program.
+    launch: async () => expect.fail("no program should be started"),
   };
   const code = await run(argv, io);
   return { code, out: out.join("\n"), err: err.join("\n") };

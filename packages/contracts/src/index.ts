@@ -7,6 +7,7 @@ export * from "./capture.js";
 export * from "./derived.js";
 export * from "./entry.js";
 export * from "./errors.js";
+export * from "./launch-note.js";
 export * from "./person.js";
 export * from "./primitives.js";
 export * from "./project.js";
