@@ -12,6 +12,7 @@ import { ErrorLine } from "../error-line.js";
 import { isSlug, suggestSlug } from "../first-run/slug.js";
 import { formatLocale } from "../i18n/i18n.js";
 import { useFocusOnOpen, useSave } from "../lists/entry-panel.js";
+import { useOpenBox } from "../open-box.js";
 import { ActionKeys } from "../shortcuts/cheat-sheet.js";
 import { useShortcut } from "../shortcuts/shortcuts.js";
 
@@ -49,6 +50,7 @@ export function ProjectForm(props: ProjectFormProps) {
   const { t } = useTranslation();
   const ids = useId();
   const { api } = props;
+  useOpenBox();
   const nameInput = useFocusOnOpen<HTMLInputElement>();
   const startName =
     props.mode === "add" ? props.initialName.trim().replace(/^#/u, "") : props.project.name;

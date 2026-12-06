@@ -163,7 +163,7 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.10b Filters.** `f` opens a filter box that takes `#project !type @person`
         tokens, with the capture screen's suggestions (ADR-0026 §1; addendum: applied as
         typed, unknown tokens left out and named, kept while the app runs, `Shift+F` clears).
-- [ ] **M1.11 Palette, search, Inbox, Problems.** `Ctrl/Cmd+K` with every command and
+- [x] **M1.11 Palette, search, Inbox, Problems.** `Ctrl/Cmd+K` with every command and
       project; `/` search with Arabic matching; Inbox; Problems (what `ngz doctor` prints).
       Split into three PRs; the choices follow ADR-0028.
   - [x] **M1.11a Search.** `/` opens a search screen: matching entries by day as you type,
@@ -172,8 +172,9 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.11b Inbox and Problems.** `g i` with a count in the top bar, `p` gives a
         project; `g x` with a warning in the top bar, each file's reason and "Show in folder"
         (ADR-0028 addendum: `o` shows the file, plain reason then the parser's words).
-  - [ ] **M1.11c Palette.** `Ctrl/Cmd+K` with every command and project (archived ones
-        too, ADR-0025), then "Search entries for …".
+  - [x] **M1.11c Palette.** `Ctrl/Cmd+K` with every command and project (archived ones
+        too, ADR-0025), then "Search entries for …" (ADR-0028 addendum: the app's and the
+        screen's commands, then projects, the search row always last once typed).
 - [ ] **M1.12 Quick capture.** `Ctrl+Alt+N` (remappable) opens a small input from any app;
       `Enter` saves and closes, `Esc` cancels; tray icon. `ngz capture` opens the same window,
       for a GNOME shortcut on Wayland.

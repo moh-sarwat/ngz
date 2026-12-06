@@ -69,6 +69,38 @@ New bridge calls: `vault.counts`, `inbox.view`, `problems.list`, `problems.revea
 `g i` (`go.inbox`), `g x` (`go.problems`), `o` (`problems.reveal`). The vault format is
 unchanged.
 
+## Addendum: smaller choices (M1.11c)
+
+Asked at the start of M1.11c; Mohamed took each recommendation (2026-12-06).
+
+15. **The palette lists the commands that work anywhere and the shown screen's own**: go to
+    capture, a project, the timeline, search, the Inbox, Problems; the input; undo; the
+    language; the shortcuts sheet; and on a project "Set status" and "Rename", on the
+    timeline the order and the filter. Row actions (`x`, `t`, `p`, `d`, `Del`, `o`) are left
+    out: they act on the row the keys are on, which the palette hides. A command is listed
+    only while something shown handles it, and runs as its keys would. "New project" is
+    there too, with its keys (`g p` then `Alt+Enter`); it opens the picker on its form.
+16. **Commands first, then projects**, each under a heading: commands in cheat-sheet order,
+    projects as `g p` orders them, archived ones last and marked "Archived" (ADR-0025 §1).
+    Typing filters both, ignoring case and diacritics, as the picker does.
+17. **"Search entries for …" is always the last row once something is typed**, not only
+    when nothing else matches as §4 said, so a word that names a project can still be
+    searched for. It opens the search screen with the text.
+18. **Built as the `g p` picker is, not with cmdk**: no new dependency, the same look and
+    Arabic folding, and `Enter`/`Esc` through the shortcut registry. `Ctrl/Cmd+K` opens it
+    from anywhere, even while typing, and closes it again. However it closes (`Esc`,
+    `Ctrl/Cmd+K`, or a command that doesn't move the cursor itself, like undo), the cursor
+    goes back where it was. The top bar has a "Commands" button with its keys. If the
+    projects can't be listed, the palette says so, with the error code, and still offers the
+    commands.
+19. **The palette doesn't open over another box** (from the review of M1.11c): while an
+    entry's box (`x`/`t`/`p`/`d`), the status box (`s`) or a project form (new or rename) is
+    open, `Ctrl/Cmd+K` waits until `Esc` or saving closes it, so nothing typed there is lost
+    and two boxes never stack. Over the `g p` picker's list it opens, closing the list.
+
+`project.list` takes `includeArchived` (archived projects follow, marked `archived`). No new
+keys. The vault format is unchanged.
+
 ## Alternatives rejected
 
 - **An overlay with the top 10 hits:** quicker to dismiss, but no list keys on results, and
