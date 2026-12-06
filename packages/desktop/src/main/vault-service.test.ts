@@ -598,6 +598,31 @@ describe("the project screen (M1.9a)", () => {
   });
 });
 
+describe("the timeline (M1.10a)", () => {
+  const at = (h: number) => new Date(2027, 0, 15, h, 0, 0);
+
+  it("lists every entry, the Inbox's too, newest happened first, open loops marked", async () => {
+    const svc = await open();
+    const before = svc.timelineView().entries.length;
+    await svc.capture("#harbor !a call legal", at(10));
+    await svc.capture("no project here", at(11));
+    await svc.capture("#atlas !d went with vendor B ^2026-11-01", at(12));
+
+    const view = svc.timelineView();
+    expect(apiCalls["timeline.view"].output.safeParse(view).success).toBe(true);
+    expect(view.entries).toHaveLength(before + 3);
+    const occurred = view.entries.map((e) => e.occurred);
+    expect([...occurred].sort().reverse()).toEqual(occurred);
+    const body = (text: string) => view.entries.find((e) => e.body.trim() === text);
+    expect(body("call legal")).toMatchObject({ project: "harbor", open: true });
+    expect(body("call legal")?.typeLabel).toEqual({ label: "Action", labelAr: "إجراء" });
+    expect(body("no project here")?.project).toBeUndefined();
+    // Said to have happened on 1 Nov, so it sits below today's entries.
+    expect(body("went with vendor B")?.occurred.slice(0, 10)).toBe("2026-11-01");
+    expect(occurred.indexOf(body("went with vendor B")?.occurred ?? "")).toBeGreaterThan(1);
+  });
+});
+
 describe("setting a status (M1.9b)", () => {
   it("saves a status entry the card shows, and undo puts the status back", async () => {
     const svc = await open();

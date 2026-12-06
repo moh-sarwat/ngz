@@ -1,5 +1,5 @@
 // The app's root. With no vault open it shows the first run (ADR-0022); with one, the capture
-// screen (ADR-0023) or a project's (ADR-0025) under a header with the app's version, which
+// screen (ADR-0023), a project's (ADR-0025) or the timeline (ADR-0026) under a header with the app's version, which
 // says what failed, with the error code. Every string comes from i18next (CLAUDE.md hard rule 7). The shortcut
 // provider wraps everything, so every screen can handle keys (ADR-0021); `?` opens the
 // cheat sheet over the page.
@@ -21,6 +21,7 @@ import {
   useResolvedShortcuts,
   useShortcut,
 } from "./shortcuts/shortcuts.js";
+import { type TimelineOrder, TimelineScreen } from "./timeline/timeline-screen.js";
 import { useVaultStatus } from "./vault-status.js";
 
 export function App({ api, mac = isMac() }: { api: ApiClient | undefined; mac?: boolean }) {
@@ -141,24 +142,34 @@ function Home({
   );
 }
 
-/** Where the app is: capture, with an entry to open if `e` brought us here, or a project. */
-type Screen = { kind: "capture"; editPath?: string } | { kind: "project"; slug: string };
+/**
+ * Where the app is: capture, with an entry to open if `e` brought us here, a project, or the
+ * timeline.
+ */
+type Screen =
+  | { kind: "capture"; editPath?: string }
+  | { kind: "project"; slug: string }
+  | { kind: "timeline" };
 
 /**
  * The screens of an open vault (ADR-0025 §7, §8): `g c` goes to capture, `g p` opens the
- * picker over whichever screen is shown. Text typed and not saved in the capture input is
- * kept while another screen is shown.
+ * picker over whichever screen is shown, `g t` goes to the timeline (ADR-0026). Text typed
+ * and not saved in the capture input, and the timeline's order, are kept while another
+ * screen is shown.
  */
 function Screens({ api }: { api: ApiClient }) {
   const { t } = useTranslation();
   const [screen, setScreen] = useState<Screen>({ kind: "capture" });
   const [picking, setPicking] = useState(false);
+  const [order, setOrder] = useState<TimelineOrder>("happened");
   const draft = useRef("");
   // Another vault: its projects are not this one's.
   useEffect(() => api.on("vault.switched", () => setScreen({ kind: "capture" })), [api]);
   useShortcut("go.project", () => setPicking(true), !picking);
   // On the capture screen, `g c` is its own: it puts the cursor in the input.
   useShortcut("go.capture", () => setScreen({ kind: "capture" }), screen.kind !== "capture");
+  useShortcut("go.timeline", () => setScreen({ kind: "timeline" }), screen.kind !== "timeline");
+  const edit = (entry: { path: string }) => setScreen({ kind: "capture", editPath: entry.path });
   return (
     <Undo api={api}>
       {/* Every screen shows the way to the others, with their keys (ADR-0025 §8). */}
@@ -177,6 +188,13 @@ function Screens({ api }: { api: ApiClient }) {
         >
           {t("nav.projects")} <ActionKeys id="go.project" />
         </button>
+        <button
+          type="button"
+          aria-current={screen.kind === "timeline" ? "page" : undefined}
+          onClick={() => setScreen({ kind: "timeline" })}
+        >
+          {t("nav.timeline")} <ActionKeys id="go.timeline" />
+        </button>
       </nav>
       {screen.kind === "capture" ? (
         <CaptureScreen
@@ -189,14 +207,16 @@ function Screens({ api }: { api: ApiClient }) {
           }}
           editPath={screen.editPath}
         />
-      ) : (
+      ) : screen.kind === "project" ? (
         <ProjectScreen
           key={screen.slug}
           api={api}
           slug={screen.slug}
-          onEdit={(entry) => setScreen({ kind: "capture", editPath: entry.path })}
+          onEdit={edit}
           onRenamed={(slug) => setScreen({ kind: "project", slug })}
         />
+      ) : (
+        <TimelineScreen api={api} order={order} onOrderChange={setOrder} onEdit={edit} />
       )}
       {picking ? (
         <ProjectPicker

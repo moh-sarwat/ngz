@@ -70,6 +70,12 @@ shortcuts:
 | Set the project's status | `S` | `project.setStatus` |
 | Rename the project | `R` | `project.rename` |
 
+## On the timeline
+
+| Action | Keys | Id |
+| --- | --- | --- |
+| Switch between when it happened and when logged | `W` | `timeline.when` |
+
 ## When setting up NGZ
 
 | Action | Keys | Id |

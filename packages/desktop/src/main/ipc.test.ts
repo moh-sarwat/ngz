@@ -21,6 +21,7 @@ function setup(run: ApiHandlers["app.info"] = () => info) {
     "project.view": vi.fn(() => {
       throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
     }),
+    "timeline.view": vi.fn(() => ({ entries: [] })),
     "project.setStatus": vi.fn(() => {
       throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
     }),

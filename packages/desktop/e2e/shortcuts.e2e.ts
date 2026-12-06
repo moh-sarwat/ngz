@@ -56,7 +56,8 @@ test("after switching to Arabic the sheet is right to left, key names left to ri
   await win.keyboard.press("Shift+Slash");
   const sheet = win.getByRole("dialog", { name: "اختصارات لوحة المفاتيح" });
   await expect(sheet).toBeVisible();
-  const chord = sheet.locator(".sheet-row", { hasText: "التبديل" }).locator(".chord");
+  // The language switch: other rows say "التبديل" (switch) too, only this one names Arabic.
+  const chord = sheet.locator(".sheet-row", { hasText: "التبديل بين العربية" }).locator(".chord");
   await expect(chord).toHaveAttribute("dir", "ltr");
   // Mod is Cmd on macOS.
   await expect(chord).toHaveText(process.platform === "darwin" ? "Shift+Cmd+L" : "Ctrl+Shift+L");

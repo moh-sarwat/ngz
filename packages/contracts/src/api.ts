@@ -12,6 +12,7 @@ import {
   EntryPath,
   ProjectChoice,
   ReadDate,
+  TodayEntry,
   TodayGroup,
   TypeChoice,
   UndoneAction,
@@ -120,6 +121,14 @@ export const apiCalls = {
   "project.view": {
     input: z.strictObject({ slug: Slug }),
     output: ProjectView,
+  },
+  /**
+   * Every entry in the vault for the timeline (`g t`, ADR-0026), the Inbox's too, newest
+   * first by when it happened; ties by path. The screen orders them by when logged itself.
+   */
+  "timeline.view": {
+    input: z.strictObject({}),
+    output: z.strictObject({ entries: z.array(TodayEntry) }),
   },
   /**
    * Sets a project's status: `s` on the project screen (ADR-0025 §3). Saves a new `status`

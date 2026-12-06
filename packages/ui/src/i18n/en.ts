@@ -175,6 +175,18 @@ export const en = {
     capture: "Capture",
     /** Opens the project picker. */
     projects: "Projects",
+    timeline: "Timeline",
+  },
+  /** The timeline (`g t`, ADR-0026): every entry by day. */
+  timeline: {
+    title: "Timeline",
+    /** Before the two buttons that order the days; W switches. */
+    order: "Days by",
+    happened: "When it happened",
+    logged: "When logged",
+    /** Read out before the list of days. */
+    list: "Entries by day",
+    empty: "Nothing logged yet.",
   },
   /** The project screen and the `g p` picker (ADR-0025). */
   project: {
@@ -346,6 +358,7 @@ export const en = {
       input: "While typing an entry",
       list: "In a list",
       project: "On a project",
+      timeline: "On the timeline",
       review: "In review",
       setup: "When setting up NGZ",
     },
@@ -383,6 +396,7 @@ export const en = {
         trash: "Move to trash",
       },
       project: { setStatus: "Set the project's status", rename: "Rename the project" },
+      timeline: { when: "Switch between when it happened and when logged" },
       vault: { open: "Open a vault", create: "Make a new vault" },
       setup: { continue: "Continue, or skip this step" },
     },

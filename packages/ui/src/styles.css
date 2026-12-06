@@ -885,3 +885,53 @@ bdi.token {
   margin: var(--space-1) 0 0;
   padding-inline: var(--space-2);
 }
+
+/* The timeline (`g t`, ADR-0026): its rows mix projects, so each shows its #project. */
+bdi.entry-row-project {
+  flex: none;
+  max-inline-size: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+
+.timeline-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+
+.timeline-heading h2 {
+  margin-block: 0;
+}
+
+.timeline-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-small);
+}
+
+.timeline-order button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.timeline-order {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+/* A floated legend sits in the row with the buttons. */
+.timeline-order > legend {
+  float: inline-start;
+  padding: 0;
+  color: var(--text-muted);
+}

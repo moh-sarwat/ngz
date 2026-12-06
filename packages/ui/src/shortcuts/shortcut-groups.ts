@@ -9,6 +9,7 @@ export const WHERE_ORDER: readonly ShortcutWhere[] = [
   "input",
   "list",
   "project",
+  "timeline",
   "review",
   "setup",
   "global",

@@ -156,6 +156,12 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
         §13–15: `Alt+Enter` in the picker, `r` on the screen, the entry count asked first).
 - [ ] **M1.10 Timeline (`g t`).** All entries by day; filter by project, type, person; switch
       between "when it happened" and "when logged".
+      Split into two PRs; the choices follow ADR-0026.
+  - [x] **M1.10a The screen.** `g t` shows every entry under a heading per day, each row with
+        its `#project`, in the shared list; `w` (and two buttons) switch between when it
+        happened and when logged; `timeline.view`.
+  - [ ] **M1.10b Filters.** `f` opens a filter box that takes `#project !type @person`
+        tokens, with the capture screen's suggestions (ADR-0026 §1).
 - [ ] **M1.11 Palette, search, Inbox, Problems.** `Ctrl/Cmd+K` with every command and
       project; `/` search with Arabic matching; Inbox; Problems (what `ngz doctor` prints).
 - [ ] **M1.12 Quick capture.** `Ctrl+Alt+N` (remappable) opens a small input from any app;

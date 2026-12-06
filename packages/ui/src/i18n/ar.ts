@@ -139,6 +139,15 @@ export const ar: Messages = {
     label: "الشاشات",
     capture: "التسجيل",
     projects: "المشاريع",
+    timeline: "الخط الزمني",
+  },
+  timeline: {
+    title: "الخط الزمني",
+    order: "الأيام حسب",
+    happened: "وقت الحدوث",
+    logged: "وقت التسجيل",
+    list: "المُدخَلات حسب اليوم",
+    empty: "لم يُسجَّل شيء بعد.",
   },
   project: {
     picker: {
@@ -277,6 +286,7 @@ export const ar: Messages = {
       input: "أثناء كتابة مُدخَل",
       list: "في قائمة",
       project: "في صفحة مشروع",
+      timeline: "في الخط الزمني",
       review: "في المراجعة",
       setup: "عند إعداد NGZ",
     },
@@ -317,6 +327,7 @@ export const ar: Messages = {
         trash: "نقل إلى سلة المحذوفات",
       },
       project: { setStatus: "تعيين حالة المشروع", rename: "إعادة تسمية المشروع" },
+      timeline: { when: "التبديل بين وقت الحدوث ووقت التسجيل" },
       vault: { open: "فتح خزنة", create: "إنشاء خزنة جديدة" },
       setup: { continue: "متابعة، أو تخطي هذه الخطوة" },
     },
