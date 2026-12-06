@@ -177,6 +177,48 @@ export const en = {
     projects: "Projects",
     timeline: "Timeline",
     search: "Search",
+    inbox: "Inbox",
+    /** Beside "Inbox" while entries wait there: how many. */
+    inboxCount: "{{n}} waiting",
+    /** Shown only while the vault has Problems; the count follows. */
+    problems: "Problems:",
+  },
+  /** The Inbox (`g i`, ADR-0028 §2): entries with no project. */
+  inbox: {
+    title: "Inbox",
+    /** Read out before the list. */
+    list: "Entries with no project, by day",
+    /** P is the key that gives an entry a project; its keys follow. */
+    help: "These entries have no project yet. Give one a project with",
+    empty: "Nothing waiting. Every entry has a project.",
+  },
+  /** Problems (`g x`, ADR-0028 §3): vault files NGZ couldn't read, or flags on files it did. */
+  problems: {
+    title: "Problems",
+    list: "Files with problems",
+    help: "NGZ never changes these files. Open one, fix it by hand, and it leaves this list when saved.",
+    empty: "No problems. Every file in the vault reads fine.",
+    /** The button on each row; its keys follow. */
+    reveal: "Show in folder",
+    /** Before the parser's own words, kept in English as `ngz doctor` prints them. */
+    detail: "Details:",
+    /** A file NGZ left out, and one it still uses. */
+    unusable: "Left out until fixed.",
+    flagged: "Still used; fix when you can.",
+    /** One plain sentence per Problem code (docs/VAULT_FORMAT.md §10). */
+    codes: {
+      FILE_MISSING: "A file the vault needs is missing.",
+      FRONTMATTER_MISSING: "The file doesn't start with a --- block of fields.",
+      YAML_INVALID: "The fields at the top can't be read: a typo in the YAML.",
+      SCHEMA_INVALID: "A field has a value NGZ doesn't accept.",
+      VERSION_TOO_NEW: "It was written by a newer NGZ. Update the app to read it.",
+      TYPE_UNKNOWN: "Its type isn't in types.yaml.",
+      PROJECT_MISSING: "Its project has no file in projects/.",
+      PERSON_UNKNOWN: "It names a person who isn't in people.yaml.",
+      FIELD_NOT_ALLOWED: "It has an owner or due date its type doesn't take.",
+      SLUG_MISMATCH: "The project's short name differs from its file name.",
+      DUPLICATE_ID: "Another entry file has the same id, maybe a sync copy.",
+    },
   },
   /** Search (`/`, ADR-0028): entries by the words in them. */
   search: {
@@ -392,6 +434,7 @@ export const en = {
       list: "In a list",
       project: "On a project",
       timeline: "On the timeline",
+      problems: "On Problems",
       review: "In review",
       setup: "When setting up NGZ",
     },
@@ -406,7 +449,13 @@ export const en = {
         focus: "Go to the input",
         leave: "Leave the input, cancel an edit, or hide suggestions",
       },
-      go: { capture: "Go to Capture", project: "Go to a project", timeline: "Go to Timeline" },
+      go: {
+        capture: "Go to Capture",
+        project: "Go to a project",
+        timeline: "Go to Timeline",
+        inbox: "Go to the Inbox",
+        problems: "Go to Problems",
+      },
       language: { switch: "Switch between English and Arabic" },
       undo: "Undo",
       entry: {
@@ -434,6 +483,7 @@ export const en = {
         filter: "Filter by #project, !type or @person",
         clearFilter: "Clear the filter",
       },
+      problems: { reveal: "Show the file in its folder" },
       vault: { open: "Open a vault", create: "Make a new vault" },
       setup: { continue: "Continue, or skip this step" },
     },

@@ -46,6 +46,29 @@ can list every command, the new screens included.
 
 New bridge call: `search.run`. The vault format is unchanged.
 
+## Addendum: smaller choices (M1.11b)
+
+Asked at the start of M1.11b; Mohamed took each recommendation (2026-12-06).
+
+11. **`o` shows a Problem's file in its folder**, on the row the keys act on (`j`/`k` move,
+    as in a list); each row also has a "Show in folder" button. A file that is missing (a
+    required `types.yaml`) shows the vault's folder instead. Only a path on the Problems
+    list can be shown, so the window can't ask the main process to open any other file.
+12. **Each reason is a plain sentence per Problem code, in English and Arabic, then the
+    parser's own words** in small left-to-right text, as `ngz doctor` prints them, so the
+    line number is there to fix the file by hand. The row also says whether NGZ left the
+    file out until it is fixed, or still uses it and only flags it (ADR-0007).
+13. **The top bar always has an Inbox button**, with "N waiting" beside it only while
+    entries wait. **The Problems button shows only while there are problems**, in the
+    warning colour, with the count; it stays while the Problems screen is shown, so the bar
+    says where you are. `g i` and `g x` work either way.
+14. **The Inbox is ordered as the timeline is**, by the day each entry happened, newest
+    first, in the shared list, with a line naming `p` as the key that gives a project.
+
+New bridge calls: `vault.counts`, `inbox.view`, `problems.list`, `problems.reveal`. New keys:
+`g i` (`go.inbox`), `g x` (`go.problems`), `o` (`problems.reveal`). The vault format is
+unchanged.
+
 ## Alternatives rejected
 
 - **An overlay with the top 10 hits:** quicker to dismiss, but no list keys on results, and

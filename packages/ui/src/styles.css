@@ -977,3 +977,50 @@ bdi.entry-row-project {
 .timeline-filter-notes:empty {
   margin: 0;
 }
+
+/* The top bar's Inbox count and Problems warning (ADR-0028 §2, §3), shown only while there is something. */
+.nav-count {
+  color: var(--text-muted);
+  font-size: var(--text-small);
+}
+
+.screen-nav button.nav-warning {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Problems (`g x`): one row per file and reason, the row `o` acts on outlined. */
+.problem-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problem-row {
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  border-inline-start: 2px solid var(--danger);
+  border-radius: 2px;
+}
+
+.problem-row:focus-within {
+  outline: none;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.problem-path {
+  font-family: var(--font-mono);
+}
+
+.problem-reason,
+.problem-detail {
+  margin-block: var(--space-1);
+}
+
+.problem-detail .error-code {
+  overflow-wrap: anywhere;
+}

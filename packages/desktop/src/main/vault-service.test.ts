@@ -648,6 +648,56 @@ describe("search (M1.11a)", () => {
   });
 });
 
+describe("the Inbox and Problems (M1.11b)", () => {
+  const at = (h: number) => new Date(2027, 0, 15, h, 0, 0);
+  const broken = "entries/2026/12/2026-12-04T0900_note_01JEBROKEN.md";
+
+  it("lists entries with no project, newest first, and counts them", async () => {
+    const svc = await open();
+    const before = svc.inboxView().entries.length;
+    await svc.capture("no project here", at(10));
+    await svc.capture("#harbor !a call legal", at(11));
+    await svc.capture("!a ask about the quokka", at(12));
+
+    const view = svc.inboxView();
+    expect(apiCalls["inbox.view"].output.safeParse(view).success).toBe(true);
+    expect(view.entries).toHaveLength(before + 2);
+    expect(view.entries.slice(0, 2).map((e) => e.body.trim())).toEqual([
+      "ask about the quokka",
+      "no project here",
+    ]);
+    expect(view.entries[0]).toMatchObject({ open: true, typeLabel: { label: "Action" } });
+    expect(view.entries.every((e) => e.project === undefined)).toBe(true);
+    expect(svc.counts()).toEqual({ inbox: before + 2, problems: 0 });
+  });
+
+  it("lists the files it could not read, and shows only those in the folder", async () => {
+    await writeFile(join(vault, broken), "---\nv: 1\nid: [unclosed\n---\nbody\n");
+    const svc = await open();
+
+    const { problems } = svc.problemsList();
+    expect(apiCalls["problems.list"].output.safeParse({ problems }).success).toBe(true);
+    expect(problems).toEqual([{ path: broken, code: "YAML_INVALID", message: expect.any(String) }]);
+    expect(svc.counts().problems).toBe(1);
+    expect(await svc.revealTarget(broken)).toBe(join(vault, ...broken.split("/")));
+    // Never a path the Problems list doesn't name.
+    for (const path of ["ngz.yaml", "../outside.md", `${broken}x`]) {
+      await expect(svc.revealTarget(path)).rejects.toMatchObject({
+        code: "VAULT_FILE_NOT_FOUND",
+      });
+    }
+  });
+
+  it("shows the vault's folder when a Problem's file is missing", async () => {
+    const svc = await open();
+    const index = (svc as unknown as { index: VaultIndex }).index;
+    vi.spyOn(index, "problems").mockReturnValue([
+      { path: "types.yaml.gone", code: "FILE_MISSING", message: "types.yaml is required" },
+    ]);
+    expect(await svc.revealTarget("types.yaml.gone")).toBe(join(vault, "ngz.yaml"));
+  });
+});
+
 describe("setting a status (M1.9b)", () => {
   it("saves a status entry the card shows, and undo puts the status back", async () => {
     const svc = await open();

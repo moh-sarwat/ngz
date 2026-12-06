@@ -34,6 +34,8 @@ shortcuts:
 | Go to Capture | `G C` | `go.capture` |
 | Go to a project | `G P` | `go.project` |
 | Go to Timeline | `G T` | `go.timeline` |
+| Go to the Inbox | `G I` | `go.inbox` |
+| Go to Problems | `G X` | `go.problems` |
 | Switch between English and Arabic | `Mod+Shift+L` | `language.switch` |
 | Undo | `Mod+Z` | `undo` |
 
@@ -77,6 +79,12 @@ shortcuts:
 | Switch between when it happened and when logged | `W` | `timeline.when` |
 | Filter by #project, !type or @person | `F` | `timeline.filter` |
 | Clear the filter | `Shift+F` | `timeline.clearFilter` |
+
+## On Problems
+
+| Action | Keys | Id |
+| --- | --- | --- |
+| Show the file in its folder | `O` | `problems.reveal` |
 
 ## When setting up NGZ
 

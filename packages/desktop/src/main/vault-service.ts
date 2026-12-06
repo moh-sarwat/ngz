@@ -3,6 +3,8 @@
 // with plain Node; index.ts connects `onChanged` to the windows. It also keeps the undo
 // history of this session (ADR-0024 §5): one service per open vault, so the history goes
 // when the app closes or another vault opens.
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
 import {
   type ApiInput,
   type ApiOutput,
@@ -302,6 +304,42 @@ export class VaultService {
       total: found.total,
       unreadable: found.unreadable,
     };
+  }
+
+  /** What the top bar shows (ADR-0028 §2, §3): the Inbox's size and the Problems'. */
+  counts(): ApiOutput<"vault.counts"> {
+    return { inbox: this.index.inbox().length, problems: this.index.problems().length };
+  }
+
+  /** The Inbox (`g i`, ADR-0028 §2): entries with no project, newest first. */
+  inboxView(): ApiOutput<"inbox.view"> {
+    const entries = this.index.inbox();
+    const open = entries.length === 0 ? new Set<string>() : this.openIds();
+    return {
+      entries: entries.map((entry) => ({ ...this.withLabel(entry), open: open.has(entry.id) })),
+    };
+  }
+
+  /** Problems (`g x`, ADR-0028 §3), by path then code, as `ngz doctor` prints them. */
+  problemsList(): ApiOutput<"problems.list"> {
+    return { problems: this.index.problems() };
+  }
+
+  /**
+   * The absolute path to show for a Problem's file (`o`, ADR-0028 addendum): the file, or
+   * the vault's ngz.yaml when the file is missing, so its folder opens. Only a path on the
+   * Problems list is accepted, so the UI can't ask for any other file: `VAULT_FILE_NOT_FOUND`.
+   */
+  async revealTarget(path: string): Promise<string> {
+    if (!this.index.problems().some((p) => p.path === path)) {
+      throw new NgzError("VAULT_FILE_NOT_FOUND", `${path} is not on the Problems list`);
+    }
+    const file = join(this.options.vault, ...path.split("/"));
+    const there = await stat(file).then(
+      () => true,
+      () => false,
+    );
+    return there ? file : join(this.options.vault, "ngz.yaml");
   }
 
   /** The newest entry in the vault as text to edit, or nothing when it has none. */
