@@ -1,5 +1,6 @@
 // The app's root. With no vault open it shows the first run (ADR-0022); with one, the capture
-// screen (ADR-0023), a project's (ADR-0025), the timeline (ADR-0026) or search (ADR-0028) under a header with the app's version, which
+// screen (ADR-0023), a project's (ADR-0025), the timeline (ADR-0026), search, the Inbox or
+// Problems (ADR-0028) under a header with the app's version, which
 // says what failed, with the error code. Every string comes from i18next (CLAUDE.md hard rule 7). The shortcut
 // provider wraps everything, so every screen can handle keys (ADR-0021); `?` opens the
 // cheat sheet over the page.
@@ -11,7 +12,9 @@ import { type AppInfoLine, loadAppInfoLine } from "./app-info.js";
 import { CaptureScreen } from "./capture/capture-screen.js";
 import { FirstRun } from "./first-run/first-run.js";
 import { switchLanguage } from "./i18n/i18n.js";
+import { InboxScreen } from "./inbox/inbox-screen.js";
 import { Undo } from "./lists/undo.js";
+import { ProblemsScreen } from "./problems/problems-screen.js";
 import { ProjectPicker } from "./project/project-picker.js";
 import { ProjectScreen } from "./project/project-screen.js";
 import { SearchScreen } from "./search/search-screen.js";
@@ -23,7 +26,7 @@ import {
   useShortcut,
 } from "./shortcuts/shortcuts.js";
 import { type TimelineOrder, TimelineScreen } from "./timeline/timeline-screen.js";
-import { useVaultStatus } from "./vault-status.js";
+import { useVaultCounts, useVaultStatus } from "./vault-status.js";
 
 export function App({ api, mac = isMac() }: { api: ApiClient | undefined; mac?: boolean }) {
   const shortcuts = useResolvedShortcuts(api);
@@ -145,18 +148,22 @@ function Home({
 
 /**
  * Where the app is: capture, with an entry to open if `e` brought us here, a project, the
- * timeline or search.
+ * timeline, search, the Inbox or Problems.
  */
 type Screen =
   | { kind: "capture"; editPath?: string }
   | { kind: "project"; slug: string }
   | { kind: "timeline" }
-  | { kind: "search" };
+  | { kind: "search" }
+  | { kind: "inbox" }
+  | { kind: "problems" };
 
 /**
  * The screens of an open vault (ADR-0025 §7, §8): `g c` goes to capture, `g p` opens the
  * picker over whichever screen is shown, `g t` goes to the timeline (ADR-0026), `/` to search
- * (ADR-0028). Text typed and not saved in the capture input, the timeline's order and filter,
+ * (ADR-0028), `g i` to the Inbox and `g x` to Problems (ADR-0028 §2, §3). The top bar
+ * counts the Inbox while entries wait there, and shows Problems only while there are any.
+ * Text typed and not saved in the capture input, the timeline's order and filter,
  * and the search text are kept while another screen is shown.
  */
 function Screens({ api }: { api: ApiClient }) {
@@ -183,6 +190,9 @@ function Screens({ api }: { api: ApiClient }) {
   useShortcut("go.timeline", () => setScreen({ kind: "timeline" }), screen.kind !== "timeline");
   // On the search screen, `/` is its own: it puts the cursor in the box.
   useShortcut("search.open", () => setScreen({ kind: "search" }), screen.kind !== "search");
+  useShortcut("go.inbox", () => setScreen({ kind: "inbox" }), screen.kind !== "inbox");
+  useShortcut("go.problems", () => setScreen({ kind: "problems" }), screen.kind !== "problems");
+  const counts = useVaultCounts(api);
   const edit = (entry: { path: string }) => setScreen({ kind: "capture", editPath: entry.path });
   return (
     <Undo api={api}>
@@ -216,6 +226,30 @@ function Screens({ api }: { api: ApiClient }) {
         >
           {t("nav.search")} <ActionKeys id="search.open" />
         </button>
+        <button
+          type="button"
+          aria-current={screen.kind === "inbox" ? "page" : undefined}
+          onClick={() => setScreen({ kind: "inbox" })}
+        >
+          {t("nav.inbox")}
+          {counts.inbox > 0 ? (
+            <>
+              {" "}
+              <span className="nav-count">{t("nav.inboxCount", { n: counts.inbox })}</span>
+            </>
+          ) : null}{" "}
+          <ActionKeys id="go.inbox" />
+        </button>
+        {counts.problems > 0 || screen.kind === "problems" ? (
+          <button
+            type="button"
+            className={counts.problems > 0 ? "nav-warning" : undefined}
+            aria-current={screen.kind === "problems" ? "page" : undefined}
+            onClick={() => setScreen({ kind: "problems" })}
+          >
+            {t("nav.problems")} {counts.problems} <ActionKeys id="go.problems" />
+          </button>
+        ) : null}
       </nav>
       {screen.kind === "capture" ? (
         <CaptureScreen
@@ -238,6 +272,10 @@ function Screens({ api }: { api: ApiClient }) {
         />
       ) : screen.kind === "search" ? (
         <SearchScreen api={api} query={query} onQueryChange={setQuery} onEdit={edit} />
+      ) : screen.kind === "inbox" ? (
+        <InboxScreen api={api} onEdit={edit} />
+      ) : screen.kind === "problems" ? (
+        <ProblemsScreen api={api} />
       ) : (
         <TimelineScreen
           api={api}

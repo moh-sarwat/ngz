@@ -169,8 +169,9 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.11a Search.** `/` opens a search screen: matching entries by day as you type,
         Arabic folded, in the shared list; the newest 1000, unreadable matches counted;
         `search.run`.
-  - [ ] **M1.11b Inbox and Problems.** `g i` with a count in the top bar, `p` gives a
-        project; `g x` with a warning in the top bar, each file's reason and "Show in folder".
+  - [x] **M1.11b Inbox and Problems.** `g i` with a count in the top bar, `p` gives a
+        project; `g x` with a warning in the top bar, each file's reason and "Show in folder"
+        (ADR-0028 addendum: `o` shows the file, plain reason then the parser's words).
   - [ ] **M1.11c Palette.** `Ctrl/Cmd+K` with every command and project (archived ones
         too, ADR-0025), then "Search entries for …".
 - [ ] **M1.12 Quick capture.** `Ctrl+Alt+N` (remappable) opens a small input from any app;

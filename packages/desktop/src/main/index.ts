@@ -7,7 +7,7 @@ import {
   type AppSettingsFile,
   CALL_CHANNEL,
 } from "@ngz/contracts";
-import { app, BrowserWindow, dialog, ipcMain, protocol, session } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from "electron";
 import { contentType, resolveAppFile } from "./app-protocol.js";
 import { AppSettingsStore, resolveLanguage } from "./app-settings.js";
 import { type ApiHandlers, handleCall, sendEvent } from "./ipc.js";
@@ -164,6 +164,13 @@ function serveApi(
     "project.view": async ({ slug }) => (await vault.vault()).projectView(slug),
     "timeline.view": async () => (await vault.vault()).timelineView(),
     "search.run": async ({ query }) => (await vault.vault()).search(query),
+    "vault.counts": async () => (await vault.vault()).counts(),
+    "inbox.view": async () => (await vault.vault()).inboxView(),
+    "problems.list": async () => (await vault.vault()).problemsList(),
+    "problems.reveal": async ({ path }) => {
+      shell.showItemInFolder(await (await vault.vault()).revealTarget(path));
+      return {};
+    },
     "project.setStatus": async (input) => (await vault.vault()).setStatus(input),
     "project.rename": async (input) => (await vault.vault()).renameProject(input),
     "entry.capture": async ({ text }) => (await vault.vault()).capture(text),

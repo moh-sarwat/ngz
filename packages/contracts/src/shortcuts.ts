@@ -9,7 +9,7 @@
  * - `app`: anywhere in the app. Keys with Ctrl, Alt, Cmd or Mod also work while typing,
  *   except `undo`: a text box keeps `Ctrl/Cmd+Z` for undoing what was typed.
  * - `input`: while typing in the capture input.
- * - `list`, `project`, `timeline`, `review`: while navigating that kind of screen.
+ * - `list`, `project`, `timeline`, `problems`, `review`: while navigating that kind of screen.
  * - `setup`: on the first-run screens. As with `app`, keys with Ctrl, Alt, Cmd or Mod also
  *   work while typing.
  */
@@ -20,6 +20,7 @@ export type ShortcutWhere =
   | "list"
   | "project"
   | "timeline"
+  | "problems"
   | "review"
   | "setup";
 
@@ -42,6 +43,8 @@ export const SHORTCUT_ACTIONS = [
   { id: "go.capture", keys: "G C", where: "app" },
   { id: "go.project", keys: "G P", where: "app" },
   { id: "go.timeline", keys: "G T", where: "app" },
+  { id: "go.inbox", keys: "G I", where: "app" },
+  { id: "go.problems", keys: "G X", where: "app" },
   { id: "language.switch", keys: "Mod+Shift+L", where: "app" },
   { id: "undo", keys: "Mod+Z", where: "app" },
   { id: "entry.save", keys: "Enter", where: "input" },
@@ -65,6 +68,7 @@ export const SHORTCUT_ACTIONS = [
   { id: "timeline.when", keys: "W", where: "timeline" },
   { id: "timeline.filter", keys: "F", where: "timeline" },
   { id: "timeline.clearFilter", keys: "Shift+F", where: "timeline" },
+  { id: "problems.reveal", keys: "O", where: "problems" },
   { id: "vault.open", keys: "Mod+O", where: "setup" },
   { id: "vault.create", keys: "Mod+N", where: "setup" },
   { id: "setup.continue", keys: "Mod+Shift+Enter", where: "setup" },

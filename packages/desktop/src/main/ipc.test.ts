@@ -23,6 +23,10 @@ function setup(run: ApiHandlers["app.info"] = () => info) {
     }),
     "timeline.view": vi.fn(() => ({ entries: [] })),
     "search.run": vi.fn(() => ({ entries: [], total: 0, unreadable: 0 })),
+    "vault.counts": vi.fn(() => ({ inbox: 0, problems: 0 })),
+    "inbox.view": vi.fn(() => ({ entries: [] })),
+    "problems.list": vi.fn(() => ({ problems: [] })),
+    "problems.reveal": vi.fn(() => ({})),
     "project.setStatus": vi.fn(() => {
       throw new NgzError("VAULT_FILE_NOT_FOUND", "gone");
     }),
@@ -147,6 +151,15 @@ describe("handleCall", () => {
       expect(result).toMatchObject({ ok: false, error: { code: "API_INPUT_INVALID" } });
     }
     expect(handlers["search.run"]).not.toHaveBeenCalled();
+  });
+
+  it("refuses a reveal with no path, a long one, or extra fields", async () => {
+    const { handlers, context } = setup();
+    for (const input of [{}, { path: "" }, { path: "x".repeat(1001) }, { path: "a", n: 1 }]) {
+      const result = await handleCall(handlers, "problems.reveal", input, context);
+      expect(result).toMatchObject({ ok: false, error: { code: "API_INPUT_INVALID" } });
+    }
+    expect(handlers["problems.reveal"]).not.toHaveBeenCalled();
   });
 
   it("refuses an edit to a path outside entries/ without calling the handler", async () => {

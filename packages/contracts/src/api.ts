@@ -19,7 +19,7 @@ import {
   Vocabulary,
 } from "./capture.js";
 import { EntryFrontmatter, ProjectStatus } from "./entry.js";
-import { NgzErrorCode } from "./errors.js";
+import { NgzErrorCode, Problem } from "./errors.js";
 import { Handle, Slug } from "./primitives.js";
 import { ProjectFrontmatter } from "./project.js";
 import { ProjectListItem, ProjectView } from "./project-view.js";
@@ -143,6 +143,42 @@ export const apiCalls = {
       total: z.number().int().nonnegative(),
       unreadable: z.number().int().nonnegative(),
     }),
+  },
+  /**
+   * What the top bar shows while there is something (ADR-0028 §2, §3): how many entries
+   * wait in the Inbox, and how many Problems the vault has. Read again on `vault.changed`.
+   */
+  "vault.counts": {
+    input: z.strictObject({}),
+    output: z.strictObject({
+      inbox: z.number().int().nonnegative(),
+      problems: z.number().int().nonnegative(),
+    }),
+  },
+  /**
+   * The Inbox (`g i`, ADR-0028 §2): entries with no project, newest first by when they
+   * happened; ties by path. `p` gives one a project, and it leaves the Inbox.
+   */
+  "inbox.view": {
+    input: z.strictObject({}),
+    output: z.strictObject({ entries: z.array(TodayEntry) }),
+  },
+  /**
+   * Problems (`g x`, ADR-0028 §3): what `ngz doctor` prints, by path then code. NGZ never
+   * rewrites these files; the user fixes them by hand.
+   */
+  "problems.list": {
+    input: z.strictObject({}),
+    output: z.strictObject({ problems: z.array(Problem) }),
+  },
+  /**
+   * Shows a Problem's file in the system file manager (`o`, ADR-0028 addendum); a missing
+   * file shows the vault's folder. Only paths on the Problems list are shown:
+   * `VAULT_FILE_NOT_FOUND` for any other.
+   */
+  "problems.reveal": {
+    input: z.strictObject({ path: z.string().min(1).max(1000) }),
+    output: z.strictObject({}),
   },
   /**
    * Sets a project's status: `s` on the project screen (ADR-0025 §3). Saves a new `status`
