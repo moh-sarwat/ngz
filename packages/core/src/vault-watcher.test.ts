@@ -1,10 +1,10 @@
 // Watches a temp folder. File system events arrive at their own pace on each OS, so tests
 // wait for what they expect (vi.waitFor) instead of sleeping a fixed time.
-import { mkdir, mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isSkippedPath, type VaultWatcher, watchVault } from "./vault-watcher.js";
+import { isSkippedPath, type VaultWatcher, WATCH_PROBE, watchVault } from "./vault-watcher.js";
 
 let vault: string;
 let watcher: VaultWatcher | undefined;
@@ -93,6 +93,15 @@ describe("watchVault", { timeout: 15_000 }, () => {
     await write("entries/marker.md");
     await waitFor(() => expect(seen()).toContain("entries/marker.md"));
     expect(seen().filter((p) => /^\.(ngz|trash|git)(\/|$)/.test(p))).toEqual([]);
+  });
+
+  it("is watching once started: never reports its probe, and leaves none behind", async () => {
+    await start();
+    // Written at once after start: macOS used to miss this (see confirmWatching).
+    await write("entries/first.md");
+    await waitFor(() => expect(seen()).toContain("entries/first.md"));
+    await expect(access(join(vault, WATCH_PROBE))).rejects.toThrow();
+    expect(batches.flat().filter((p) => p.startsWith(".ngz"))).toEqual([]);
   });
 
   it("never runs onChange twice at once, and keeps changes seen meanwhile", async () => {
