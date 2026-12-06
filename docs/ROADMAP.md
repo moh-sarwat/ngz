@@ -175,7 +175,7 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.11c Palette.** `Ctrl/Cmd+K` with every command and project (archived ones
         too, ADR-0025), then "Search entries for …" (ADR-0028 addendum: the app's and the
         screen's commands, then projects, the search row always last once typed).
-- [ ] **M1.12 Quick capture.** `Ctrl+Alt+N` (remappable) opens a small input from any app;
+- [x] **M1.12 Quick capture.** `Ctrl+Alt+N` (remappable) opens a small input from any app;
       `Enter` saves and closes, `Esc` cancels; tray icon. `ngz capture` opens the same window,
       for a GNOME shortcut on Wayland.
       Split into three PRs; the choices follow ADR-0029.
@@ -185,7 +185,8 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
   - [x] **M1.12b Tray.** Tray icon (Open, Quick capture, Quit); closing the main window keeps
         NGZ in the tray, with a note the first time; "Start NGZ when I log in", off by default
         (ADR-0029 addendum: placeholder icon until M5, a dialog once, `Mod+Q` quits).
-  - [ ] **M1.12c `ngz capture`.** Opens the quick-capture window, starting NGZ if needed.
+  - [x] **M1.12c `ngz capture`.** Opens the quick-capture window, starting NGZ if needed
+        (ADR-0031: NGZ leaves a note saying where it runs from; `NGZ_APP` overrides it).
 - [ ] **M1.13 Git backup.** Opt-in setting using the installed `git`; commits run in the
       background after saves and never slow one down; failures are shown, saving goes on.
 - [ ] **M1.15 Importance and related projects.** (ADR-0027, done before M1.14) Vault format 2:
