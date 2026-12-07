@@ -187,7 +187,7 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
         (ADR-0029 addendum: placeholder icon until M5, a dialog once, `Mod+Q` quits).
   - [x] **M1.12c `ngz capture`.** Opens the quick-capture window, starting NGZ if needed
         (ADR-0031: NGZ leaves a note saying where it runs from; `NGZ_APP` overrides it).
-- [ ] **M1.13 Git backup.** Opt-in setting using the installed `git`; commits run in the
+- [x] **M1.13 Git backup.** Opt-in setting using the installed `git`; commits run in the
       background after saves and never slow one down; failures are shown, saving goes on.
       Split into two PRs; the choices follow ADR-0032.
   - [x] **M1.13a The backup.** Turning it on sets the repository up (`git init`, `.ngz/` in
@@ -195,8 +195,9 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
         commit a minute after the last change, and on quit. Local only, nothing pushed. Kept
         per vault on this computer; "Back up with Git" in the tray; `backup.status`,
         `backup.set`, `backup.changed`.
-  - [ ] **M1.13b In the app.** A palette command with its own key, and a warning in the top
-        bar while commits are failing, with Git's words.
+  - [x] **M1.13b In the app.** A palette command with its own key, and a warning in the top
+        bar while commits are failing, with Git's words. `Mod+Shift+B`, switching at once
+        (ADR-0032 addendum).
 - [ ] **M1.15 Importance and related projects.** (ADR-0027, done before M1.14) Vault format 2:
       optional `importance: high | normal | low` and `related: [slug]` in project files, with
       the migration and tests; set both from the project screen, each with a key; a slug
@@ -216,3 +217,10 @@ Broken down at the start of each milestone, in plan mode, from `docs/SPEC.md`.
 After the M1 gate, placed when M2 is planned: **the Map** (ADR-0027 §5), a layout of the
 Projects board where cards light up as keywords are typed and lines show written and
 derived links between projects.
+
+Also placed when M2 is planned: **guided tours**, in-app walk-throughs of NGZ's features,
+step by step, whenever you want them. Each step shows the real keys from the shortcut
+registry, including remapped ones. The tours work offline, with nothing loaded from the
+network, in English and Arabic. A tour library (driver.js or similar) needs an OK and an
+ADR. A local-AI assistant that suggests next steps may come later, and the tours must work
+without it.

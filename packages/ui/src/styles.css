@@ -989,6 +989,20 @@ bdi.entry-row-project {
   color: var(--danger);
 }
 
+/* Git backup (M1.13b): the warning while commits fail, and the line the backup key leaves. */
+.warning.backup-failing {
+  border-color: var(--danger);
+}
+
+.backup-notice p {
+  margin-block: var(--space-3) 0;
+}
+
+/* Git's own words can be one long path: they wrap rather than widen the page. */
+.git-words {
+  overflow-wrap: anywhere;
+}
+
 /* Problems (`g x`): one row per file and reason, the row `o` acts on outlined. */
 .problem-list {
   display: flex;

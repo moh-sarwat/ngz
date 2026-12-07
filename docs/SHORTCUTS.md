@@ -38,6 +38,7 @@ shortcuts:
 | Go to Problems | `G X` | `go.problems` |
 | Switch between English and Arabic | `Mod+Shift+L` | `language.switch` |
 | Undo | `Mod+Z` | `undo` |
+| Turn Git backup on or off | `Mod+Shift+B` | `backup.toggle` |
 | Quit NGZ | `Mod+Q` | `app.quit` |
 
 ## While typing an entry
