@@ -57,7 +57,7 @@ describe("scanning the example vault", () => {
   it("reads every file and finds no Problems", async () => {
     const scan = await scanVault(vault);
     expect(scan.problems).toEqual([]);
-    expect(scan.config?.data.format).toBe(1);
+    expect(scan.config?.data.format).toBe(2);
     expect(scan.types?.data.length).toBe(10);
     expect(scan.people?.data.map((p) => p.handle)).toEqual(["sara", "omar"]);
     expect(scan.projects.map((p) => p.path)).toEqual(["projects/atlas.md", "projects/harbor.md"]);
@@ -132,7 +132,7 @@ describe("files NGZ cannot use", () => {
   });
 
   it("lists a vault config from a newer NGZ", async () => {
-    await edit("ngz.yaml", /^format: 1$/m, "format: 2");
+    await edit("ngz.yaml", /^format: 2$/m, "format: 3");
     const scan = await scanVault(vault);
     expect(scan.config).toBeNull();
     expect(scan.problems.map((p) => p.code)).toEqual(["VERSION_TOO_NEW"]);

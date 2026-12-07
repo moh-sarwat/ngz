@@ -16,6 +16,7 @@ import {
   type ProjectFrontmatter,
   resolveVaultConfig,
   type TypeDef,
+  type VaultFormat,
 } from "@ngz/contracts";
 import {
   addPeople,
@@ -56,6 +57,8 @@ export interface CaptureVault {
   readonly people: readonly Person[];
   /** ngz.yaml's date order and week start, for reading dates outside a line (`d`). */
   readonly dateLocale: DateLocale;
+  /** The vault's format (ngz.yaml `format`): a new project file gets the `v` that goes with it. */
+  readonly format: VaultFormat;
 }
 
 /**
@@ -96,6 +99,7 @@ export async function loadCaptureVault(vault: string): Promise<CaptureVault> {
     projects: projectData,
     people: listed,
     dateLocale: settings.locale,
+    format: settings.format,
   };
 }
 

@@ -1,7 +1,8 @@
 // Changes a project's slug (docs/VAULT_FORMAT.md §4, ADR-0015): copies the project file to
 // its new name with the old slug kept as an alias, writes a backup list to .ngz/renames/,
-// sets `project` in every entry that names it, then moves the old project file to .trash/.
-// It refuses before writing anything if an entry file that may name the project does not
+// sets `project` in every entry that names it and the slug in every other project's
+// `related` list (ADR-0027 §2), then moves the old project file to .trash/. It refuses
+// before writing anything if an entry or project file that may name the project does not
 // parse, since such a file is never rewritten. Run again after a crash, it finishes the job.
 import { NgzError, Slug } from "@ngz/contracts";
 import { writeAtomic } from "./atomic-write.js";
@@ -11,7 +12,7 @@ import { foldForSearch } from "./search-text.js";
 import { moveToTrash } from "./trash.js";
 import { compare, listMarkdown, mapLimit } from "./vault-files.js";
 import { resolveInVault } from "./vault-path.js";
-import { copyProjectAs, type ReadStamp, updateEntry } from "./write.js";
+import { copyProjectAs, type ReadStamp, updateEntry, updateProject } from "./write.js";
 
 export interface RenameResult {
   /** The new project file, e.g. `projects/orion.md`. */
@@ -20,6 +21,8 @@ export interface RenameResult {
   trashed: string;
   /** Entry files whose `project` was changed, by path. */
   entries: string[];
+  /** Other project files whose `related` list was changed, by path. */
+  related: string[];
   /** The backup list, e.g. `.ngz/renames/20261203T071430_atlas_orion.json` (UTC). */
   backup: string;
   /** Whether the old slug was added to the project's aliases. */
@@ -35,6 +38,8 @@ export interface RenameBackup {
   project: string;
   /** Entry files that named `from` when the rename started. */
   entries: string[];
+  /** Other project files whose `related` listed `from` when the rename started. */
+  related: string[];
 }
 
 /**
@@ -71,11 +76,13 @@ export async function renameProject(
   }
   const project = read.file;
 
-  const { named, broken } = await entriesNaming(vault, from);
+  const { named, broken: brokenEntries } = await entriesNaming(vault, from);
+  const relating = await projectsRelating(vault, from, to);
+  const broken = [...brokenEntries, ...relating.broken];
   if (broken.length > 0) {
     throw new NgzError(
       "VAULT_FILE_INVALID",
-      `these entry files may name ${from} but do not parse, so they cannot be changed: ` +
+      `these files may name ${from} but do not parse, so they cannot be changed: ` +
         `${broken.join(", ")}. Fix them (ngz doctor lists them) and run the rename again; ` +
         `nothing was changed`,
     );
@@ -93,6 +100,7 @@ export async function renameProject(
     started: now.toISOString(),
     project: project.path,
     entries: named.map((e) => e.path),
+    related: relating.named.map((p) => p.path),
   });
 
   const failed: string[] = [];
@@ -104,10 +112,19 @@ export async function renameProject(
       failed.push(`${entry.path} (${error.message})`);
     }
   });
+  await mapLimit(relating.named, async (project) => {
+    try {
+      const related = renamedIn(project.related, from, to);
+      await updateProject(vault, project, { set: { related } });
+    } catch (error) {
+      if (!(error instanceof NgzError)) throw error;
+      failed.push(`${project.path} (${error.message})`);
+    }
+  });
   if (failed.length > 0) {
     throw new NgzError(
       "VAULT_FILE_CHANGED",
-      `${failed.length} entry files were not changed: ${failed.sort().join(", ")}. ` +
+      `${failed.length} files were not changed: ${failed.sort().join(", ")}. ` +
         `Run the rename again to finish it; ${project.path} is kept until then`,
     );
   }
@@ -117,6 +134,7 @@ export async function renameProject(
     project: copied.path,
     trashed: trashed.to,
     entries: named.map((e) => e.path),
+    related: relating.named.map((p) => p.path),
     backup,
     aliasAdded,
   };
@@ -147,6 +165,49 @@ async function entriesNaming(
   named.sort((a, b) => compare(a.path, b.path));
   broken.sort(compare);
   return { named, broken };
+}
+
+/**
+ * Project files other than `from` and `to` whose `related` lists `slug`, and project files
+ * that do not parse but mention `slug` where a `related` list could (they may list it; the
+ * rename cannot tell).
+ */
+async function projectsRelating(
+  vault: string,
+  slug: string,
+  to: string,
+): Promise<{ named: (ReadStamp & { related: string[] })[]; broken: string[] }> {
+  const looksListed = new RegExp(`(?:^|[\\s\\[,'"-])${slug}(?:[\\s\\],'"#]|$)`, "m");
+  const own = new Set([`projects/${slug}.md`, `projects/${to}.md`]);
+  const named: (ReadStamp & { related: string[] })[] = [];
+  const broken: string[] = [];
+  const paths = (await listMarkdown(vault, "projects")).filter((p) => !own.has(p));
+  await mapLimit(paths, async (path) => {
+    const result = await readProject(vault, path);
+    if (result.ok) {
+      const related = result.file.data.related ?? [];
+      if (related.includes(slug)) named.push({ path, hash: result.file.hash, related });
+      return;
+    }
+    const { abs, rel } = resolveInVault(vault, path);
+    const raw = await readText(abs, rel);
+    if (raw?.text.includes("related") && looksListed.test(raw.text)) {
+      broken.push(path);
+    }
+  });
+  named.sort((a, b) => compare(a.path, b.path));
+  broken.sort(compare);
+  return { named, broken };
+}
+
+/** `related` with `from` replaced by `to` where it stood, listing `to` once. */
+function renamedIn(related: readonly string[], from: string, to: string): string[] {
+  const out: string[] = [];
+  for (const slug of related) {
+    const next = slug === from ? to : slug;
+    if (!out.includes(next)) out.push(next);
+  }
+  return out;
 }
 
 /** Writes the backup list to `.ngz/renames/<time>_<from>_<to>.json`; returns its path. */

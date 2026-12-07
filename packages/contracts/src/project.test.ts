@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProjectFrontmatter } from "./project.js";
+import { ProjectFrontmatter, projectVersionFor } from "./project.js";
 
 const minimal = { v: 1, slug: "atlas", name: "Atlas checkout redesign" };
 
@@ -21,8 +21,15 @@ describe("ProjectFrontmatter", () => {
         aliases: ["atlas", "الدفع"],
         owner: "sara",
         archived: true,
+        importance: "high",
+        related: ["harbor", "orion-2"],
       }),
     ).toEqual([]);
+  });
+
+  it("accepts v: 2, and format 2's keys in a v: 1 file too", () => {
+    expect(issues({ ...minimal, v: 2 })).toEqual([]);
+    expect(issues({ ...minimal, importance: "low", related: [] })).toEqual([]);
   });
 
   it.each(["v", "slug", "name"])("requires %s", (key) => {
@@ -31,7 +38,8 @@ describe("ProjectFrontmatter", () => {
   });
 
   it.each([
-    ["v", 2],
+    ["v", 3],
+    ["v", "2"],
     ["slug", "Atlas"],
     ["slug", "a".repeat(41)],
     ["name", ""],
@@ -39,12 +47,25 @@ describe("ProjectFrontmatter", () => {
     ["aliases", [""]],
     ["owner", "Sara"],
     ["archived", "no"],
+    ["importance", "urgent"],
+    ["importance", "High"],
+    ["related", "harbor"],
+    ["related", ["Harbor"]],
+    ["related", ["#harbor"]],
   ])("rejects %s: %j", (key, value) => {
     expect(issues({ ...minimal, [key]: value }).map((p) => p.split(".")[0])).toEqual([key]);
   });
 
   it("treats empty optional keys as absent", () => {
-    expect(ProjectFrontmatter.parse({ ...minimal, owner: null, aliases: null })).toEqual(minimal);
+    expect(
+      ProjectFrontmatter.parse({
+        ...minimal,
+        owner: null,
+        aliases: null,
+        importance: null,
+        related: null,
+      }),
+    ).toEqual(minimal);
   });
 
   it("keeps unknown keys", () => {
@@ -57,5 +78,12 @@ describe("ProjectFrontmatter", () => {
       ...minimal,
       status: "done",
     });
+  });
+});
+
+describe("projectVersionFor", () => {
+  it("keeps a format 1 vault's new projects at v: 1, and uses v: 2 from format 2", () => {
+    expect(projectVersionFor(1)).toBe(1);
+    expect(projectVersionFor(2)).toBe(2);
   });
 });

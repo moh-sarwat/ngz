@@ -13,6 +13,7 @@ import {
   NgzError,
   type NgzErrorCode,
   type ProjectFrontmatter,
+  projectVersionFor,
   type TodayGroup,
   type UndoneAction,
 } from "@ngz/contracts";
@@ -596,7 +597,7 @@ export class VaultService {
    */
   async addProject(input: ApiInput<"project.add">): Promise<ApiOutput<"project.add">> {
     const data: ProjectFrontmatter = {
-      v: 1,
+      v: projectVersionFor(this.context.format),
       slug: input.slug,
       name: input.name,
       aliases: input.aliases ?? [],

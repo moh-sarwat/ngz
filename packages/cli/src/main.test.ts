@@ -96,7 +96,7 @@ describe("ngz init", () => {
     const here = await ngz(["init"]);
     expect(here.code).toBe(EXIT.ok);
     expect(here.out).toContain(`Created a vault in ${tmp}`);
-    expect(await readFile(join(tmp, "ngz.yaml"), "utf8")).toContain("format: 1");
+    expect(await readFile(join(tmp, "ngz.yaml"), "utf8")).toContain("format: 2");
 
     const there = await ngz(["init", "inner"]);
     expect(there.code).toBe(EXIT.ok);
@@ -245,7 +245,7 @@ describe("ngz add", () => {
 
   it("writes nothing when ngz.yaml is newer than this build", async () => {
     const vault = await exampleVault();
-    await writeFile(join(vault, "ngz.yaml"), "format: 2\n");
+    await writeFile(join(vault, "ngz.yaml"), "format: 3\n");
     const before = await entryFiles(vault);
     const ran = await ngz(["add", "!n hello"], { cwd: vault });
     expect(ran.code).toBe(EXIT.failed);
@@ -416,13 +416,20 @@ describe("ngz project add", () => {
     expect(ran.code).toBe(EXIT.ok);
     expect(ran.out).toContain("Added project kite: Kite launch");
     expect(await readFile(join(vault, "projects", "kite.md"), "utf8")).toBe(
-      "---\nv: 1\nslug: kite\nname: Kite launch\naliases: [طائرة, kites]\n---\n",
+      "---\nv: 2\nslug: kite\nname: Kite launch\naliases: [طائرة, kites]\n---\n",
     );
     const { file } = await addOne(vault, "#طائرة !d fly on Friday");
     expect(file.data.project).toBe("kite");
     expect((await ngz(["ls", "--project", "kites"], { cwd: vault })).out).toContain(
       "fly on Friday",
     );
+  });
+
+  it("writes v: 1 in a vault still at format 1", async () => {
+    const vault = await exampleVault();
+    await writeFile(join(vault, "ngz.yaml"), "format: 1\n");
+    expect((await ngz(["project", "add", "kite"], { cwd: vault })).code).toBe(EXIT.ok);
+    expect(await readFile(join(vault, "projects", "kite.md"), "utf8")).toContain("v: 1\n");
   });
 
   it("uses the slug as the name when none is given, and notes a name another project has", async () => {
@@ -468,6 +475,16 @@ describe("ngz project rename", () => {
     expect((await ngz(["doctor"], { cwd: vault })).code).toBe(EXIT.ok);
   });
 
+  it("says when it changed other projects' related lists", async () => {
+    const vault = await exampleVault(); // atlas lists harbor as related
+    const ran = await ngz(["project", "rename", "harbor", "port"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.ok);
+    expect(ran.out).toContain("  related lists changed in 1 other project");
+    expect(await readFile(join(vault, "projects", "atlas.md"), "utf8")).toContain(
+      "related: [port]\n",
+    );
+  });
+
   it("refuses, changing nothing, when an entry that names the project does not parse", async () => {
     const vault = await exampleVault();
     await mkdir(join(vault, "entries", "2026", "10"), { recursive: true });
@@ -489,5 +506,59 @@ describe("ngz project rename", () => {
     const missing = await ngz(["project", "rename", "nope", "orion"], { cwd: vault });
     expect(missing.code).toBe(EXIT.failed);
     expect(missing.err).toContain(`there is no project "nope"`);
+  });
+});
+
+describe("ngz migrate", () => {
+  /** The example vault as format 1 left it: ngz.yaml at 1, harbor at v: 1, atlas at v: 2. */
+  async function formatOneVault(): Promise<string> {
+    const vault = await exampleVault();
+    await writeFile(join(vault, "ngz.yaml"), "format: 1 # mine\n");
+    await writeFile(
+      join(vault, "projects", "harbor.md"),
+      "---\nv: 1\nslug: harbor\nname: H\n---\n",
+    );
+    return vault;
+  }
+
+  it("only says what would change without --yes", async () => {
+    const vault = await formatOneVault();
+    const ran = await ngz(["migrate"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.ok);
+    expect(ran.out).toContain("ngz migrate --yes will upgrade the vault from format 1 to 2:");
+    expect(ran.out).toContain("  projects/harbor.md: v: 2");
+    expect(ran.out).not.toContain("projects/atlas.md");
+    expect(await readFile(join(vault, "ngz.yaml"), "utf8")).toBe("format: 1 # mine\n");
+  });
+
+  it("upgrades with --yes, says where the copies are, and then has nothing to do", async () => {
+    const vault = await formatOneVault();
+    const ran = await ngz(["migrate", "--yes"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.ok);
+    expect(ran.out).toContain("Upgraded the vault to format 2");
+    expect(ran.out).toContain("  1 project file changed");
+    expect(ran.out).toContain("  copies of the files as they were: .ngz/backup/");
+    expect(await readFile(join(vault, "ngz.yaml"), "utf8")).toBe("format: 2 # mine\n");
+    const again = await ngz(["migrate", "--yes"], { cwd: vault });
+    expect(again.out).toBe("The vault is format 2, the newest; nothing to do");
+  });
+
+  it("lists a project file it leaves alone because it does not parse", async () => {
+    const vault = await formatOneVault();
+    await writeFile(join(vault, "projects", "kite.md"), "---\nv: 1\nname: [x\n---\n");
+    const ran = await ngz(["migrate", "--yes"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.ok);
+    expect(ran.out).toContain("Left as they are, since they do not parse (ngz doctor shows why):");
+    expect(ran.out).toContain("  projects/kite.md");
+  });
+
+  it("refuses a vault from a newer NGZ with exit 1, and extra words or a stray --yes with exit 2", async () => {
+    const vault = await exampleVault();
+    await writeFile(join(vault, "ngz.yaml"), "format: 3\n");
+    const ran = await ngz(["migrate", "--yes"], { cwd: vault });
+    expect(ran.code).toBe(EXIT.failed);
+    expect(ran.err).toContain("VAULT_FILE_INVALID");
+    expect((await ngz(["migrate", "now"], { cwd: vault })).code).toBe(EXIT.usage);
+    expect((await ngz(["ls", "--yes"], { cwd: vault })).code).toBe(EXIT.usage);
   });
 });

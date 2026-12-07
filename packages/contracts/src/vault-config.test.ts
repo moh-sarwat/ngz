@@ -27,8 +27,12 @@ describe("VaultConfig", () => {
     expect(issues({})).toEqual(["format"]);
   });
 
-  it("rejects a format newer than this build understands", () => {
-    expect(issues({ format: 2 })).toEqual(["format"]);
+  it("accepts format 2, the current one", () => {
+    expect(issues({ format: 2 })).toEqual([]);
+  });
+
+  it.each([3, 0, 1.5, "2"])("rejects format %j", (format) => {
+    expect(issues({ format })).toEqual(["format"]);
   });
 
   it.each([
@@ -59,7 +63,11 @@ describe("VaultConfig", () => {
 
 describe("resolveVaultConfig", () => {
   it("fills every missing setting from the defaults", () => {
-    expect(resolveVaultConfig(VaultConfig.parse({ format: 1 }))).toEqual(DEFAULT_VAULT_CONFIG);
+    expect(resolveVaultConfig(VaultConfig.parse({ format: 2 }))).toEqual(DEFAULT_VAULT_CONFIG);
+  });
+
+  it("keeps the vault's own format: a format 1 vault is not upgraded by reading it", () => {
+    expect(resolveVaultConfig(VaultConfig.parse({ format: 1 })).format).toBe(1);
   });
 
   it("keeps every setting that is present", () => {
@@ -75,7 +83,7 @@ describe("resolveVaultConfig", () => {
 
   it("defaults match the VAULT_FORMAT.md §8 example", () => {
     expect(DEFAULT_VAULT_CONFIG).toEqual({
-      format: 1,
+      format: 2,
       locale: { date_order: "DMY", week_start: "sunday" },
       ai: { enabled: true, model: null, idle_unload_minutes: 15 },
       status_rules: { blocked_after_days: 7, stale_after_days: 14 },

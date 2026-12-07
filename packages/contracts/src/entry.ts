@@ -3,6 +3,9 @@ import { z } from "zod";
 import { DateOnly, Handle, Slug, Tag, Timestamp, Ulid, withEmptyOptionals } from "./primitives.js";
 
 /** Known keys in the order NGZ appends them when it writes a new key (§2). */
+/** The newest entry file version (`v`) this build reads and writes; format 2 left it at 1. */
+export const ENTRY_VERSION = 1;
+
 export const ENTRY_KEY_ORDER = [
   "v",
   "id",
@@ -64,7 +67,7 @@ export const EntryFrontmatter = withEmptyOptionals(
   optionalKeys,
   z
     .looseObject({
-      v: z.literal(1),
+      v: z.literal(ENTRY_VERSION),
       id: Ulid,
       type: z.string().min(1),
       project: Slug.optional(),

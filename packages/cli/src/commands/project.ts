@@ -1,7 +1,13 @@
 // `ngz project add <slug> ['<name>'] [--alias <a>]…` and `ngz project rename <old> <new>`
 // (ADR-0015). Both refuse a vault whose ngz.yaml this build cannot use, then bring the index
 // up to date; an index failure after the files are written is a warning, never a rollback.
-import { NgzError, type ProjectFrontmatter, Slug } from "@ngz/contracts";
+import {
+  NgzError,
+  type ProjectFrontmatter,
+  projectVersionFor,
+  Slug,
+  type VaultConfig,
+} from "@ngz/contracts";
 import {
   createProject,
   foldForSearch,
@@ -45,10 +51,10 @@ async function add(args: string[], rawAliases: string[], vault: string, io: Io) 
   checkSlug(slug);
   const name = nameWords.join(" ").trim() || slug;
   const aliases = unique(rawAliases.map((a) => a.trim()).filter((a) => a !== ""));
-  await checkConfig(vault);
+  const config = await checkConfig(vault);
 
   const existing = (await readProjects(vault)).projects.map((p) => p.data);
-  const data: ProjectFrontmatter = { v: 1, slug, name, aliases };
+  const data: ProjectFrontmatter = { v: projectVersionFor(config.format), slug, name, aliases };
   const saved = await createProject(vault, data, "");
   io.out(`Added project ${slug}: ${name}`);
   io.out(`  ${saved.path}`);
@@ -70,6 +76,10 @@ async function rename(args: string[], vault: string, io: Io) {
   io.out(`Renamed project ${from} to ${to}`);
   io.out(`  ${result.project}${result.aliasAdded ? ` (${from} kept as an alias)` : ""}`);
   io.out(`  ${count(result.entries.length, "entry", "entries")} changed`);
+  if (result.related.length > 0) {
+    const others = count(result.related.length, "other project", "other projects");
+    io.out(`  related lists changed in ${others}`);
+  }
   io.out(`  old file moved to ${result.trashed}`);
   io.out(`  list of changed files: ${result.backup}`);
   return (await updateIndex(vault, io)) ? EXIT.ok : EXIT.failed;
@@ -100,7 +110,7 @@ function checkSlug(slug: string): void {
 }
 
 /** Refuses a vault NGZ must not write to: a missing, broken or too-new ngz.yaml. */
-async function checkConfig(vault: string): Promise<void> {
+async function checkConfig(vault: string): Promise<VaultConfig> {
   const config = await readVaultConfig(vault);
   if (!config.ok) {
     throw new NgzError(
@@ -108,6 +118,7 @@ async function checkConfig(vault: string): Promise<void> {
       `${config.problem.path}: ${config.problem.message}; nothing was changed`,
     );
   }
+  return config.file.data;
 }
 
 /** Brings the index up to date; on failure warns and returns false (the files stay). */
