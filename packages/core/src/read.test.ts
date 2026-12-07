@@ -59,13 +59,18 @@ describe("reading the example vault", () => {
 
   it("reads projects, types, people and the vault config", async () => {
     const project = await readProject(vault, "projects/atlas.md");
-    expect(project.ok && project.file.data.slug).toBe("atlas");
+    expect(project.ok && project.file.data).toMatchObject({
+      v: 2,
+      slug: "atlas",
+      importance: "high",
+      related: ["harbor"],
+    });
     const types = await readTypes(vault);
     expect(types.ok && types.file.data.some((t) => t.key === "blocker")).toBe(true);
     const people = await readPeople(vault);
     expect(people.ok && people.file.data.some((p) => p.handle === "sara")).toBe(true);
     const config = await readVaultConfig(vault);
-    expect(config.ok && config.file.data.format).toBe(1);
+    expect(config.ok && config.file.data.format).toBe(2);
   });
 });
 
@@ -147,9 +152,43 @@ describe("problems instead of data (§10)", () => {
   });
 
   it("reports a vault newer than this build", async () => {
-    await write("ngz.yaml", "format: 2\n");
+    await write("ngz.yaml", "format: 3\n");
     const result = await readVaultConfig(vault);
+    expect(result.ok ? undefined : result.problem).toMatchObject({
+      code: "VERSION_TOO_NEW",
+      message: "format: 3 is newer than this version of NGZ understands (2)",
+    });
+  });
+
+  it("reads a format 1 vault as it is", async () => {
+    await write("ngz.yaml", "format: 1\n");
+    const result = await readVaultConfig(vault);
+    expect(result.ok && result.file.data).toEqual({ format: 1 });
+  });
+
+  it("reads project files at v: 1 and v: 2, and reports v: 3 as too new", async () => {
+    const at = (v: number) => `---\nv: ${v}\nslug: atlas\nname: Atlas\nimportance: low\n---\n`;
+    for (const v of [1, 2]) {
+      await write("projects/atlas.md", at(v));
+      const result = await readProject(vault, "projects/atlas.md");
+      expect(result.ok && result.file.data).toEqual({
+        v,
+        slug: "atlas",
+        name: "Atlas",
+        importance: "low",
+      });
+    }
+    await write("projects/atlas.md", at(3));
+    const result = await readProject(vault, "projects/atlas.md");
     expect(result.ok ? undefined : result.problem.code).toBe("VERSION_TOO_NEW");
+  });
+
+  it("keeps entries at v: 1: an entry at v: 2 is from a newer NGZ", async () => {
+    await write(blockerPath, "---\nv: 2\nanything: new\n---\n");
+    const result = await readEntry(vault, blockerPath);
+    expect(result.ok ? undefined : result.problem.message).toBe(
+      "v: 2 is newer than this version of NGZ understands (1)",
+    );
   });
 
   it("reports broken people.yaml and types.yaml", async () => {

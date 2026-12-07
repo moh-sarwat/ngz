@@ -6,7 +6,7 @@ import { writeAtomic } from "./atomic-write.js";
 import { resolveInVault } from "./vault-path.js";
 
 /** ngz.yaml for a new vault: the §8 example, so every setting is visible and editable. */
-export const NEW_VAULT_CONFIG = `format: 1
+export const NEW_VAULT_CONFIG = `format: 2
 locale:
   date_order: DMY        # DMY | MDY | YMD for numeric dates like 28/11
   week_start: sunday

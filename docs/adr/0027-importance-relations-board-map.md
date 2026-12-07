@@ -54,3 +54,22 @@ reading format 1.
 - **Sorting projects inside the timeline:** the timeline lists entries; one screen would do
   two jobs.
 - **The Map in M1:** delays the M1 gate, when daily use starts.
+
+## Addendum: the upgrade (M1.15, 2026-12-07)
+
+7. **The app asks when the upgrade is first needed** (Mohamed). A format 1 vault opens and
+   works as before. The first time importance or a related project is set from the app, NGZ
+   asks once to upgrade the vault to format 2, saying that copies go to `.ngz/backup/` first
+   and that an older NGZ can't write to the vault after it. Nothing changes until then.
+   `ngz migrate` does the same from the terminal: alone it lists what would change, and
+   `--yes` upgrades. Rejected: asking as soon as the vault opens, before the upgrade is
+   needed; and the terminal only, since Mohamed doesn't use it.
+8. **What the upgrade does.** It copies ngz.yaml and the project files to
+   `.ngz/backup/<time>_format-2/`, sets `v: 2` in each project file, then `format: 2` in
+   ngz.yaml. It changes only the numbers, so comments and spacing stay as they were. A
+   project file that doesn't parse is left at `v: 1`, which format 2 still reads, and the
+   upgrade lists it. Entry files keep `v: 1`: format 2 didn't change them.
+9. **New projects** get `v: 1` in a format 1 vault and `v: 2` in a format 2 vault, so NGZ
+   never writes format 2 files into a format 1 vault. `ngz init` makes format 2 vaults.
+10. **Two PRs** (Mohamed): M1.15a covers the format, the upgrade, `ngz migrate` and renames.
+    M1.15b covers the project screen's controls and keys, and the question in the app.

@@ -7,6 +7,7 @@ import { capture } from "./commands/capture.js";
 import { doctor } from "./commands/doctor.js";
 import { init } from "./commands/init.js";
 import { ls } from "./commands/ls.js";
+import { migrate } from "./commands/migrate.js";
 import { project } from "./commands/project.js";
 import { reindex } from "./commands/reindex.js";
 import { findVault } from "./find-vault.js";
@@ -23,6 +24,8 @@ Usage:
   ngz doctor            Check every vault file and list its Problems
                         (exits 1 when there are any)
   ngz reindex           Rebuild the search index in .ngz/
+  ngz migrate           Show what upgrading the vault to the newest format changes
+    --yes               Upgrade it; copies go to .ngz/backup/ first
   ngz project add <slug> ['<name>']
                         Add a project, e.g. ngz project add atlas 'Atlas launch'
     --alias <name>      Another name for it, any script (repeat for more)
@@ -52,6 +55,7 @@ export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
         project: { type: "string" },
         open: { type: "boolean" },
         alias: { type: "string", multiple: true },
+        yes: { type: "boolean" },
       },
       allowPositionals: true,
     });
@@ -65,6 +69,9 @@ export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
     }
     if (command !== "project" && values.alias !== undefined) {
       throw new UsageError(`--alias goes with ngz project add`);
+    }
+    if (command !== "migrate" && values.yes !== undefined) {
+      throw new UsageError(`--yes goes with ngz migrate`);
     }
     switch (command) {
       case undefined:
@@ -85,6 +92,13 @@ export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
         return await capture(args, values.vault, io);
       case "doctor":
         return await doctor(args, await findVault(values.vault, io), io);
+      case "migrate":
+        return await migrate(
+          args,
+          { yes: values.yes === true },
+          await findVault(values.vault, io),
+          io,
+        );
       case "reindex":
         return await reindex(args, await findVault(values.vault, io), io);
       case "project":

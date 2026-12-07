@@ -89,6 +89,7 @@ describe("renameProject", () => {
       started: "2026-12-03T07:14:30.000Z",
       project: "projects/atlas.md",
       entries: result.entries,
+      related: [],
     });
     // A second rename in the same second gets its own list.
     const back = await renameProject(vault, "orion", "atlas", NOW);
@@ -150,6 +151,57 @@ describe("renameProject", () => {
     expect(scan.problems).toEqual([]);
     expect(scan.entries.filter((e) => e.data.project === "orion")).toHaveLength(6);
     expect(scan.projects.map((p) => p.path)).toEqual(["projects/harbor.md", "projects/orion.md"]);
+  });
+
+  it("renames the slug in other projects' related lists, keeping the rest of each file", async () => {
+    // The example's atlas lists harbor; kite lists harbor twice over, once as the new slug.
+    await writeFile(
+      join(vault, "projects/kite.md"),
+      "---\nv: 2\nslug: kite\nname: Kite\nrelated: [port, atlas] # links\nx: 1\n---\nKite.\n",
+    );
+    await writeFile(
+      join(vault, "projects/port.md"),
+      "---\nv: 2\nslug: port\nname: Port\nrelated: [harbor, atlas]\n---\n",
+    );
+    const result = await renameProject(vault, "harbor", "port-api", NOW);
+    expect(result.related).toEqual(["projects/atlas.md", "projects/port.md"]);
+    expect(await read("projects/atlas.md")).toContain("related: [port-api]\n---\n");
+    expect(await read("projects/port.md")).toBe(
+      "---\nv: 2\nslug: port\nname: Port\nrelated: [port-api, atlas]\n---\n",
+    );
+    expect(await read("projects/kite.md")).toBe(
+      "---\nv: 2\nslug: kite\nname: Kite\nrelated: [port, atlas] # links\nx: 1\n---\nKite.\n",
+    );
+    expect(JSON.parse(await read(result.backup)).related).toEqual(result.related);
+    expect((await scanVault(vault)).problems).toEqual([]);
+  });
+
+  it("lists the new slug once when a related list already had it", async () => {
+    await writeFile(
+      join(vault, "projects/kite.md"),
+      "---\nv: 2\nslug: kite\nname: Kite\nrelated: [orion, atlas, harbor]\n---\n",
+    );
+    await renameProject(vault, "atlas", "orion", NOW);
+    const kite = await readProject(vault, "projects/kite.md");
+    expect(kite.ok && kite.file.data.related).toEqual(["orion", "harbor"]);
+  });
+
+  it("refuses, changing nothing, when a project file that may list it does not parse", async () => {
+    await writeFile(
+      join(vault, "projects/kite.md"),
+      "---\nv: 2\nslug: kite\nname: [Kite\nrelated: [harbor]\n---\n",
+    );
+    const before = await snapshot();
+    const error = await renameProject(vault, "harbor", "port", NOW).catch((e: unknown) => e);
+    expect((error as NgzError).code).toBe("VAULT_FILE_INVALID");
+    expect((error as NgzError).message).toContain("projects/kite.md");
+    expect(await snapshot()).toEqual(before);
+    // One that only mentions another slug does not stop it.
+    await writeFile(
+      join(vault, "projects/kite.md"),
+      "---\nv: 2\nslug: kite\nname: [Kite\nrelated: [harbors]\n---\n",
+    );
+    await expect(renameProject(vault, "harbor", "port", NOW)).resolves.toBeDefined();
   });
 
   it("refuses to finish when the new file was changed in between", async () => {

@@ -2,8 +2,15 @@
 import { z } from "zod";
 import { withEmptyOptionals } from "./primitives.js";
 
-/** The vault format version this build reads and writes. */
-export const VAULT_FORMAT_VERSION = 1;
+/**
+ * The newest vault format this build understands, and the one a new vault gets. Every
+ * older one is read too; `ngz migrate` upgrades a vault (docs/VAULT_FORMAT.md §11).
+ */
+export const VAULT_FORMAT_VERSION = 2;
+
+/** A vault format this build reads: 1 or 2. */
+export const VaultFormat = z.union([z.literal(1), z.literal(VAULT_FORMAT_VERSION)]);
+export type VaultFormat = z.infer<typeof VaultFormat>;
 
 export const DateOrder = z.enum(["DMY", "MDY", "YMD"]);
 export type DateOrder = z.infer<typeof DateOrder>;
@@ -29,7 +36,7 @@ const days = z.number().int().positive();
 export const VaultConfig = withEmptyOptionals(
   ["locale", "ai", "status_rules", "shortcuts"],
   z.looseObject({
-    format: z.literal(VAULT_FORMAT_VERSION),
+    format: VaultFormat,
     locale: z
       .looseObject({
         date_order: DateOrder.optional(),
@@ -57,7 +64,7 @@ export type VaultConfig = z.infer<typeof VaultConfig>;
 
 /** Every setting filled in, for code that reads the config. */
 export interface ResolvedVaultConfig {
-  format: typeof VAULT_FORMAT_VERSION;
+  format: VaultFormat;
   locale: { date_order: DateOrder; week_start: WeekStart };
   ai: { enabled: boolean; model: string | null; idle_unload_minutes: number };
   status_rules: { blocked_after_days: number; stale_after_days: number };

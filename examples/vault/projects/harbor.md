@@ -1,5 +1,5 @@
 ---
-v: 1
+v: 2
 slug: harbor
 name: Harbor partner integration
 aliases: [harbor, partner api]

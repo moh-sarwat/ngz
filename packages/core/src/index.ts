@@ -2,6 +2,7 @@
 export * from "./derived-state.js";
 export * from "./frontmatter.js";
 export * from "./init.js";
+export * from "./migrate.js";
 export * from "./people.js";
 export * from "./project-rename.js";
 export * from "./read.js";

@@ -200,7 +200,12 @@ status suggestions (M3); meeting-notes mode, briefs, exports, present mode (M4);
 - [ ] **M1.15 Importance and related projects.** (ADR-0027, done before M1.14) Vault format 2:
       optional `importance: high | normal | low` and `related: [slug]` in project files, with
       the migration and tests; set both from the project screen, each with a key; a slug
-      rename rewrites `related` too.
+      rename rewrites `related` too. Split into two PRs (ADR-0027 addendum).
+  - [x] **M1.15a Format 2.** The two keys, `ngz migrate` (alone it lists what would change;
+        `--yes` copies to `.ngz/backup/` first, then upgrades), new vaults at format 2, new
+        projects at their vault's version, and renames that rewrite `related`.
+  - [ ] **M1.15b On the project screen.** Set importance and related projects, each with a
+        key; the first time, NGZ asks to upgrade a format 1 vault.
 - [ ] **M1.16 Projects board.** (ADR-0027, done before M1.14) Project cards with status,
       importance and open loops, ordered by last activity, name or importance, one key to
       switch; places are `+tags`, found by the timeline filter and search.

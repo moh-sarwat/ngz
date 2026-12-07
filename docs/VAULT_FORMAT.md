@@ -1,4 +1,4 @@
-# NGZ vault format — version 1 (normative)
+# NGZ vault format — version 2 (normative)
 
 This document defines what NGZ reads and writes on disk. It is the project's public API:
 other tools (Obsidian, scripts, sync tools) depend on it. Changes require a format version
@@ -38,7 +38,7 @@ NGZ MUST NOT rename entry files after creation (avoids churn in sync tools).
 
 | Key | Type | Required | Rules |
 | --- | --- | --- | --- |
-| `v` | integer | yes | Format version, `1` |
+| `v` | integer | yes | Entry file version, `1` (format 2 did not change entries) |
 | `id` | string | yes | ULID, 26 chars, unique in the vault |
 | `type` | string | yes | A `key` in `types.yaml`, or a system type (§6) |
 | `project` | string | no | A project slug; absent = Inbox |
@@ -80,16 +80,24 @@ File `projects/<slug>.md`. Slug: `^[a-z0-9]+(-[a-z0-9]+)*$`, max 40 chars, uniqu
 
 | Key | Type | Required | Rules |
 | --- | --- | --- | --- |
-| `v` | integer | yes | `1` |
+| `v` | integer | yes | Project file version: `2`, or `1` from a format 1 vault |
 | `slug` | string | yes | Equals the file name stem |
 | `name` | string | yes | Display name, any script |
 | `aliases` | string[] | no | Any script; matched case- and diacritic-insensitively |
 | `owner` | string | no | A handle |
 | `archived` | boolean | no | Default `false` |
+| `importance` | string | no | `high`, `normal` or `low`; absent = `normal` (format 2) |
+| `related` | string[] | no | Slugs of related projects, set by hand (format 2) |
 
 Body: optional description. Project status is NOT stored here (see §7).
+
+A `related` slug with no project file, or the project's own slug, is ignored, not a Problem.
+Links NGZ works out itself (from people and tags two projects share) are never stored
+(ADR-0027). NGZ writes `importance` and `related` only in a format 2 vault, at `v: 2`; it
+reads them from a `v: 1` file too.
 Renaming a slug is a vault operation (`ngz project rename`) that rewrites the project
-file name and the `project` key of every entry, after writing a backup list to `.ngz/`.
+file name, the `project` key of every entry and the slug in every other project's
+`related`, after writing a backup list to `.ngz/`.
 
 ## 5. people.yaml
 
@@ -130,7 +138,7 @@ Handle: `^[a-z0-9]+(-[a-z0-9]+)*$`. Unknown `@handles` typed by the user are add
 ## 8. ngz.yaml
 
 ```yaml
-format: 1
+format: 2
 locale:
   date_order: DMY        # DMY | MDY | YMD for numeric dates like 28/11
   week_start: sunday
@@ -155,7 +163,7 @@ must be one key with Ctrl, Alt, Cmd or Mod (ADR-0029). The action ids are listed
 
 `index.sqlite` (entries, projects, FTS5 with Arabic normalisation), `corrections.jsonl`,
 `review.json`, `state.json` (e.g. last brief export time), `renames/` (the backup lists
-of `ngz project rename`). All git-ignored.
+of `ngz project rename`), `backup/` (copies made by `ngz migrate`). All git-ignored.
 
 ## 10. Conflicts and problems
 
@@ -169,3 +177,13 @@ of `ngz project rename`). All git-ignored.
 `ngz.yaml: format` is the vault version; `v` is per file. NGZ reads all older versions,
 migrates on explicit user confirmation (`ngz migrate`, with a backup to `.ngz/backup/`),
 and refuses to write to a vault newer than it understands.
+
+An upgrade copies every file it changes to `.ngz/backup/<UTC time>_format-<n>/` first,
+keeping each file's path. It never rewrites a file it cannot parse: such a file keeps its
+old `v`, which the new format still reads. `format` in ngz.yaml changes last, so an upgrade
+that stopped part way still says the old format, and running it again finishes it.
+
+| Format | Changes | Upgrade |
+| --- | --- | --- |
+| 1 | First version | — |
+| 2 | Projects: `importance`, `related` (ADR-0027) | Sets `v: 2` in project files, then `format: 2`; nothing else changes |
