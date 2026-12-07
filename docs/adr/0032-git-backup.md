@@ -63,3 +63,18 @@ M1.13 is split in two: M1.13a (the backup in the main process, its setting, the 
 M1.13b (the palette command and its key, and the top-bar warning). Tests run real `git` in
 temp folders and skip where `git` is missing. Three error codes are added: `GIT_NOT_FOUND`,
 `GIT_NESTED_REPO` and `GIT_FAILED`.
+
+## Addendum: in the app (M1.13b)
+
+8. **The key is `Mod+Shift+B`** (Mohamed): Ctrl+Shift+B, or Cmd+Shift+B on macOS. It needs
+   modifiers, so it can't fire by accident while typing, and it works from the capture input.
+   The palette lists it as "Turn Git backup on or off". It can be remapped in `ngz.yaml` as
+   `backup.toggle`. A sequence like `G B` was rejected: `G` keys go to screens.
+9. **The key switches at once, then says so** (Mohamed). There is no question before turning
+   off, because turning off keeps the Git history and is undone by pressing the key again. A
+   line under the top bar says "Git backup is on" or "off" for a few seconds. When backup
+   can't turn on, the line gives the reason, Git's own words for `GIT_FAILED`, and the code.
+   It stays until the key is pressed again or backup turns on from the tray.
+10. **The failing warning** sits under the top bar while a commit is failing. It shows Git's
+    words and the code, says that entries are still saved and that NGZ retries every minute,
+    and shows the key to turn backup off. It goes away at the next commit that works.

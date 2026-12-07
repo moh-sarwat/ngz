@@ -25,6 +25,7 @@ export const PALETTE_ACTIONS = [
   "timeline.filter",
   "timeline.clearFilter",
   "undo",
+  "backup.toggle",
   "language.switch",
   "help.shortcuts",
   "app.quit",
