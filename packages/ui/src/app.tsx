@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiClient } from "./api/client.js";
 import { type AppInfoLine, loadAppInfoLine } from "./app-info.js";
+import { BackupLines } from "./backup/backup-lines.js";
 import { CaptureScreen } from "./capture/capture-screen.js";
 import { FirstRun } from "./first-run/first-run.js";
 import { switchLanguage } from "./i18n/i18n.js";
@@ -199,7 +200,8 @@ type Screen =
  * counts the Inbox while entries wait there, and shows Problems only while there are any.
  * Text typed and not saved in the capture input, the timeline's order and filter,
  * and the search text are kept while another screen is shown. `Ctrl/Cmd+K` opens the palette
- * (ADR-0028 §4), and closes it again.
+ * (ADR-0028 §4), and closes it again. Under the top bar, `Ctrl/Cmd+Shift+B` turns Git backup
+ * on or off and says so, and a warning shows while backup commits are failing (ADR-0032).
  */
 function Screens({ api, sheetOpen }: { api: ApiClient; sheetOpen: boolean }) {
   const { t } = useTranslation();
@@ -306,6 +308,7 @@ function Screens({ api, sheetOpen }: { api: ApiClient; sheetOpen: boolean }) {
             </button>
           ) : null}
         </nav>
+        <BackupLines api={api} />
         {screen.kind === "capture" ? (
           <CaptureScreen
             // A new entry to open is a new arrival.

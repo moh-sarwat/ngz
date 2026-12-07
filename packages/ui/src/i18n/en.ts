@@ -196,6 +196,32 @@ export const en = {
     /** Shown only while the vault has Problems; the count follows. */
     problems: "Problems:",
   },
+  /**
+   * Git backup in the app (ADR-0032, M1.13b): the line under the top bar after the backup
+   * key, and the warning there while commits are failing.
+   */
+  backup: {
+    turningOn: "Turning Git backup on…",
+    on: "Git backup is on. NGZ commits the vault a minute after each change, on this computer only.",
+    off: "Git backup is off. The backups made so far stay in the vault's Git history.",
+    /** Before the reason it couldn't turn on. */
+    failedTitle: "Git backup couldn't turn on.",
+    failed: {
+      GIT_NOT_FOUND:
+        "Git isn't installed on this computer, or NGZ can't find it. Install Git, then turn backup on again.",
+      GIT_NESTED_REPO:
+        "This vault is a folder inside another Git repository. Git backup works only when the vault is a repository of its own.",
+      GIT_FAILED: "Git couldn't make the first backup.",
+      other: "Something went wrong.",
+    },
+    /** Before Git's own words, which follow in English as Git wrote them. */
+    gitSaid: "Git said:",
+    /** While commits are failing. Saving goes on. */
+    failing:
+      "Git backup is failing. Your entries are still saved; NGZ tries the backup again every minute.",
+    /** At the end of the failing warning; the backup key follows. */
+    turnOff: "To stop backing up, press",
+  },
   /** The Inbox (`g i`, ADR-0028 §2): entries with no project. */
   inbox: {
     title: "Inbox",
@@ -486,6 +512,7 @@ export const en = {
       },
       language: { switch: "Switch between English and Arabic" },
       app: { quit: "Quit NGZ" },
+      backup: { toggle: "Turn Git backup on or off" },
       undo: "Undo",
       entry: {
         save: "Save, or choose the highlighted suggestion",
